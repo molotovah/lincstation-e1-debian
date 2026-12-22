@@ -8,6 +8,7 @@ app/gui.py          the window: one question per page
 app/engine.py       the three tasks; detects what the NAS runs and continues from there
 app/personalise.py  adds keys, addresses and the owner's stock logos to the generic Linux images
 app/remote.py       SSH (paramiko), including the LincOS Console service
+app/tracker.py      times, speeds and overall progress shown in the window
 app/stockimage.py   reads partitions from a full eMMC backup
 app/nas/            programs sent to the NAS; device.py is the only one that writes partitions
 images/build.py     builds the generic Linux images (Debian 13 container, root)
@@ -36,6 +37,8 @@ Going back runs the same way in reverse. A slot being written is first marked un
 - Ask the owner before any task that erases, and before a power cycle.
 
 ## Test and release
+
+There is one branch, `main`. Every push to it is tested and built.
 
 ```sh
 pip install -r app/requirements.txt

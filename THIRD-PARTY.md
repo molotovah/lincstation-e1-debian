@@ -9,6 +9,6 @@
 ## In the downloads
 
 - `e1-images.zip` contains unmodified Debian 13 packages, each under its own licence (see `/usr/share/doc/*/copyright` on the NAS). This includes the Linux kernel and BusyBox (GPL-2.0) and redistributable Realtek firmware. `packages.txt`, next to it, lists every package and source version. Debian keeps the sources at <https://snapshot.debian.org>.
-- `LincStation-E1-Assistant.exe` contains Python, Tcl/Tk, [paramiko](https://github.com/paramiko/paramiko) (LGPL-2.1), [cryptography](https://github.com/pyca/cryptography) (Apache-2.0 or BSD), tzlocal (MIT) and the PyInstaller loader. You can build it with another version of paramiko: change `app/requirements.txt` and follow `.github/workflows/build.yml`.
+- The assistant, for Windows and for Linux, contains Python, Tcl/Tk, [paramiko](https://github.com/paramiko/paramiko) (LGPL-2.1), [cryptography](https://github.com/pyca/cryptography) (Apache-2.0 or BSD), tzlocal (MIT) and the PyInstaller loader. You can build it with another version of paramiko: change `app/requirements.txt` and follow `.github/workflows/build.yml`.
 
 The NAS downloads OpenMediaVault from its own repository. LincOS, its logos, backups and personal keys are never part of the downloads: the assistant takes the logos from the owner's own backup.

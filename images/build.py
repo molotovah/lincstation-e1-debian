@@ -115,9 +115,6 @@ def build(out,version):
     maintenance.chmod(0o700)
     put('usr/local/sbin/lincstation-update-kernel',(BASE/'templates/lincstation-update-kernel').read_text(),0o755)
     shutil.copy2(REPO/'app/nas/e1lib.py',root/'usr/local/sbin/e1lib.py')
-    shutil.copy2(BASE/'templates/lincstation-enable-kernel-hook',root/'usr/local/sbin/lincstation-enable-kernel-hook')
-    (root/'usr/local/sbin/lincstation-enable-kernel-hook').chmod(0o755)
-    put('usr/local/lib/lincstation/kernel-hook.pending','#!/bin/sh\nset -eu\n[ -n "${1:-}" ] || exit 0\nexec /usr/local/sbin/lincstation-update-kernel --install "$1"\n',0o755)
     (root/'usr/sbin/policy-rc.d').unlink();chroot('apt-get','clean');put('etc/machine-id','')
     if not (root/'etc/resolv.conf').is_symlink():(root/'etc/resolv.conf').unlink();(root/'etc/resolv.conf').symlink_to('/run/systemd/resolve/stub-resolv.conf')
     for f in (root/'var/log').rglob('*'):
