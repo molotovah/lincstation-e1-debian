@@ -74,9 +74,9 @@ You can skip this step: the installation makes a backup too. Use it to have a ba
 
    <img src="docs/images/app-3-connect.png" width="480" alt="Page with the NAS address and the Console password">
 
-5. Wait. The NAS restarts twice by itself. LincOS works as before at the end.
+5. Wait. The NAS restarts twice by itself. LincOS works as before at the end. The window shows each step, the copy speed, the time spent and an estimate of the time left.
 
-   <img src="docs/images/app-4-working.png" width="480" alt="Progress bar with the time left">
+   <img src="docs/images/app-4-working.png" width="480" alt="List of steps, progress bars, speed graph and times">
 
 6. Click **Copy the backup** and choose a **USB disk**, a **network folder**, or a **cloud folder** such as OneDrive or Google Drive. The assistant checks the copy. You can also do this later, from the first page.
 

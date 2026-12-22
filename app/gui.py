@@ -19,7 +19,7 @@ def keep_awake(on):
 class Window(tk.Tk):
     def __init__(self,engine,version,folder):
         super().__init__();self.engine,self.version,self.folder=engine,version,Path(folder);self.events=queue.Queue();self.running=False;self.log=[]
-        self.title('LincStation E1 Assistant '+version);self.geometry('920x720');self.minsize(860,700);self.configure(bg='white')
+        self.title('LincStation E1 Assistant '+version);self.geometry('920x660');self.minsize(860,640);self.configure(bg='white')
         ttk.Style(self).configure('TProgressbar',thickness=26)
         self.protocol('WM_DELETE_WINDOW',self.leave);self.home();self.after(100,self.pump)
     # ---- building blocks
