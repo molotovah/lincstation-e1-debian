@@ -1,8 +1,8 @@
 # OpenMediaVault on the LincStation E1
 
-A Windows program that replaces LincOS with **OpenMediaVault 8** on a LincStation E1, and can put **LincOS back**. No commands to type.
+A program for Windows and Linux that replaces LincOS with **OpenMediaVault 8** on a LincStation E1, and can put **LincOS back**. No commands to type.
 
-**[⬇ Download the assistant](https://github.com/molotovah/lincstation-e1-debian/releases)** and open `LincStation-E1-Assistant.exe`.
+**[⬇ Download the assistant](https://github.com/molotovah/lincstation-e1-debian/releases)** and open it. This guide shows Windows; the [Linux steps](#on-linux) differ only when you open the program.
 
 | I want to… | Go to | Time |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ A Windows program that replaces LincOS with **OpenMediaVault 8** on a LincStatio
 ### Check that you have
 
 - a **LincStation E1**;
-- a **Windows 10 or 11** PC with **30 GB of free space** or more;
+- a PC with **Windows 10 or 11**, or a recent **Linux**, and **30 GB of free space** or more;
 - a **network cable** between the NAS and your internet box. Wi-Fi is not enough;
 - if possible, a **USB disk**, a **network folder** or a **cloud folder** for a second copy of the backup;
 - a copy of your important files somewhere other than the NAS.
@@ -58,6 +58,16 @@ This password gives full control of the NAS. Do not share it.
 1. [Download](https://github.com/molotovah/lincstation-e1-debian/releases) `LincStation-E1-Assistant.exe`. You only need this file.
 2. Double-click it.
 3. Windows may show a blue window, "Windows protected your PC", because the program has no paid signature. Click **More info**, then **Run anyway**.
+
+#### On Linux
+
+You need a 64-bit Intel or AMD PC with Ubuntu 22.04, Debian 12, or a system of the same age or newer.
+
+1. [Download](https://github.com/molotovah/lincstation-e1-debian/releases) `LincStation-E1-Assistant-Linux.tar.gz`.
+2. Right-click it, then choose **Extract here**.
+3. Right-click `LincStation-E1-Assistant`, then choose **Run as a program**. On some systems, double-click it instead.
+
+#### The first page
 
 You now see three buttons. Each one starts with a short list of things to check.
 
@@ -137,7 +147,7 @@ Install updates from the **Update Management** page of OpenMediaVault. They do n
 
 - **How it stays safe.** The assistant starts a small recovery system in the memory of the NAS, copies the whole internal memory to your PC, and checks the copy. It recognises your NAS and your LincOS version before each change. It never writes to the bootloader, the partition table or your hard disks.
 - **What is not guaranteed.** The backup, the installation and the restore all worked on the test NAS, but the assistant does not rehearse it on yours before installing. See [what was tested](docs/VALIDATION.md).
-- **Mac and Linux.** There is no ready-made program. With Python 3.13: `pip install -r app/requirements.txt`, then `python app/main.py --cli backup`, `install` or `restore`.
+- **Mac.** There is no ready-made program. With Python 3.13: `pip install -r app/requirements.txt`, then `python app/main.py --cli backup`, `install` or `restore`.
 - **Where the program comes from.** GitHub builds it from the source code on this page. `SHA256SUMS.txt`, next to each download, lets you check the files.
 - **Developers.** See [AGENTS.md](AGENTS.md).
 

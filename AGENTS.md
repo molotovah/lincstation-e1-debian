@@ -44,6 +44,6 @@ python -m unittest discover -s tests
 
 `tests/test_tasks.py` stops each task at every operation, with and without a power cut, then starts it again.
 
-GitHub Actions tests every push, builds the Linux images on ARM64, and builds the Windows program. A `v*` tag publishes both as a pre-release. Test it on a NAS, then clear the pre-release mark. The program accepts only the images built with it (SHA-256).
+GitHub Actions tests every push, builds the Linux images on ARM64, and builds the Windows and Linux programs. A `v*` tag publishes both as a pre-release. Test it on a NAS, then clear the pre-release mark. The programs accept only the images built with them (SHA-256).
 
 To support another LincOS version, add its hashes to `FIRMWARES` in `app/nas/e1lib.py`, after a check on a device that runs it.

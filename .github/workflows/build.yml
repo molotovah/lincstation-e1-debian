@@ -33,35 +33,49 @@ jobs:
         with: {name: images, path: out/, compression-level: 0}
   app:
     needs: [test, images]
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - {system: windows, runner: windows-latest}
+          # The oldest Ubuntu here: the program also runs on newer systems, not on older ones.
+          - {system: linux, runner: ubuntu-22.04}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run: {shell: bash}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.13'}
       - uses: actions/download-artifact@v4
         with: {name: images, path: images-out}
-      - run: pip install -r app/requirements.txt pyinstaller
+      - if: matrix.system == 'linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tk xvfb fonts-noto-core >/dev/null
+      - run: pip install -r app/requirements.txt pyinstaller pillow
       - run: python -m unittest discover -s tests
       - name: Build the app
-        shell: bash
         run: |
           # The app accepts only the Linux images built together with it.
           python app/release_info.py "$VERSION" images-out/e1-images.zip
-          pyinstaller --onefile --windowed --name LincStation-E1-Assistant --paths app --paths app/nas --hidden-import gui --collect-data tzdata --add-data "app/nas;nas" --add-data "app/release.json;." app/main.py
-      - name: Check the finished app
+          pyinstaller --onefile --windowed --name LincStation-E1-Assistant --paths app --paths app/nas --hidden-import gui --collect-data tzdata --add-data "app/nas:nas" --add-data "app/release.json:." app/main.py
+      - name: Check the finished Windows app
+        if: matrix.system == 'windows'
         shell: pwsh
         run: |
           $p = Start-Process dist/LincStation-E1-Assistant.exe -ArgumentList '--self-test' -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'The app did not finish its self-test' }
           if ($p.ExitCode -ne 0) { throw "Self-test failed: $($p.ExitCode)" }
-      - name: Make the pictures of the guide
+      - name: Check the finished Linux app
+        if: matrix.system == 'linux'
         run: |
-          pip install pillow
-          python tests/screenshots.py screenshots
+          timeout 90 xvfb-run -a dist/LincStation-E1-Assistant --self-test
+          # The archive keeps the permission to run the program.
+          tar -C dist -czf dist/LincStation-E1-Assistant-Linux.tar.gz LincStation-E1-Assistant && rm dist/LincStation-E1-Assistant
+      - name: Make the pictures of the guide
+        run: ${{ matrix.system == 'linux' && 'xvfb-run -a -s "-screen 0 1366x768x24"' || '' }} python tests/screenshots.py screenshots
       - uses: actions/upload-artifact@v4
-        with: {name: screenshots, path: screenshots/}
+        with: {name: "screenshots-${{ matrix.system }}", path: screenshots/}
       - uses: actions/upload-artifact@v4
-        with: {name: app, path: dist/LincStation-E1-Assistant.exe}
+        with: {name: "app-${{ matrix.system }}", path: dist/}
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: app
@@ -76,4 +90,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd files; sha256sum * > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --prerelease --title "LincStation E1 Assistant $GITHUB_REF_NAME" --notes "Download **LincStation-E1-Assistant.exe** only: it fetches the other files when it needs them. Then follow the [guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md). A pre-release has not been tested on a real NAS from start to end yet."
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --prerelease --title "LincStation E1 Assistant $GITHUB_REF_NAME" --notes "Windows: download **LincStation-E1-Assistant.exe** only. Linux: **LincStation-E1-Assistant-Linux.tar.gz** only. The assistant fetches the other files when it needs them. Then follow the [guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md). A pre-release has not been tested on a real NAS from start to end yet."

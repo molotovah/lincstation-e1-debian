@@ -3,6 +3,11 @@ import argparse,os,sys
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sys.path[:0]=[str(HERE),str(HERE/'nas')]
+if getattr(sys,'frozen',False) and os.name!='nt':
+    # The finished program carries its own libraries. The browser and file manager that it opens must not use them.
+    old=os.environ.pop('LD_LIBRARY_PATH_ORIG',None)
+    if old:os.environ['LD_LIBRARY_PATH']=old
+    else:os.environ.pop('LD_LIBRARY_PATH',None)
 import engine
 class Console:
     def __init__(self):self.last=None

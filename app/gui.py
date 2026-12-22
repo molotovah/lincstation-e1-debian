@@ -1,7 +1,7 @@
-"""Windows assistant: one question per screen. All NAS work happens in engine.py, on a second thread."""
-import os,queue,threading,tkinter as tk,webbrowser
+"""The window of the assistant, for Windows and Linux: one question per screen. All NAS work happens in engine.py, on a second thread."""
+import os,queue,shutil,subprocess,threading,tkinter as tk,webbrowser
 from pathlib import Path
-from tkinter import filedialog,messagebox,ttk
+from tkinter import filedialog,font as tkfont,messagebox,ttk
 from progress import duration
 from tracker import Tracker,clock_text
 HELP='https://github.com/molotovah/lincstation-e1-debian#readme'
@@ -10,17 +10,31 @@ TASKS=[
 ('install','Install OpenMediaVault','Makes a backup first if there is none, then replaces LincOS. About 1 h 15.'),
 ('restore','Go back to LincOS','Puts LincOS back from your backup. OpenMediaVault is erased. About 40 minutes.'),
 ]
-BIG=('Segoe UI',20,'bold');TEXT=('Segoe UI',12);BUTTON=('Segoe UI',13,'bold');HEAD=('Segoe UI',16,'bold');SMALL=('Segoe UI',10)
+def fonts(family):
+    global BIG,TEXT,BUTTON,HEAD,SMALL
+    BIG=(family,20,'bold');TEXT=(family,12);BUTTON=(family,13,'bold');HEAD=(family,16,'bold');SMALL=(family,10)
+fonts('Segoe UI')
+inhibitor=None
 def keep_awake(on):
-    """Stop Windows from sleeping during long copies."""
+    """Stop the PC from sleeping during long copies."""
+    global inhibitor
     if os.name=='nt':
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if on else 0x80000000)
+        return
+    if inhibitor:inhibitor.terminate();inhibitor.wait();inhibitor=None
+    if on and shutil.which('systemd-inhibit'):
+        # It ends with this program: "cat" stops when its input closes.
+        inhibitor=subprocess.Popen(['systemd-inhibit','--what=idle:sleep','--who=LincStation E1 Assistant','--why=Working on the NAS','cat'],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 class Window(tk.Tk):
     def __init__(self,engine,version,folder):
         super().__init__();self.engine,self.version,self.folder=engine,version,Path(folder);self.events=queue.Queue();self.running=False;self.log=[]
         self.title('LincStation E1 Assistant '+version);self.geometry('920x660');self.minsize(860,640);self.configure(bg='white')
-        ttk.Style(self).configure('TProgressbar',thickness=26)
+        style=ttk.Style(self)
+        if os.name!='nt':
+            known=set(tkfont.families(self));fonts(next((f for f in ('Noto Sans','Ubuntu','Cantarell','Liberation Sans') if f in known),'DejaVu Sans'))
+            self.tk.call('tk','scaling',96/72);style.theme_use('clam');style.configure('TProgressbar',background='#06b025',troughcolor='#e6e6e6')
+        style.configure('TProgressbar',thickness=26)
         self.protocol('WM_DELETE_WINDOW',self.leave);self.home();self.after(100,self.pump)
     # ---- building blocks
     def page(self,title,text=''):
@@ -159,7 +173,7 @@ class Window(tk.Tk):
     def on_ask(self,kind,title,text,answer):
         if kind=='yesno':answer.put(messagebox.askyesno(title,text));return
         if kind=='retry':answer.put(messagebox.askretrycancel(title,text));return
-        top=tk.Toplevel(self,bg='white',padx=28,pady=22);top.title(title);top.transient(self);top.grab_set()
+        top=tk.Toplevel(self,bg='white',padx=28,pady=22);top.title(title);top.transient(self);top.wait_visibility();top.grab_set()
         tk.Label(top,text=text,font=TEXT,bg='white',justify='left',wraplength=520).pack(anchor='w')
         tk.Label(top,text='To continue, type ERASE:',font=BUTTON,bg='white',fg='#b00020').pack(anchor='w',pady=(16,4))
         entry=tk.Entry(top,font=TEXT);entry.pack(anchor='w');entry.focus()
