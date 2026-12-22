@@ -122,6 +122,10 @@ def build(out,version):
     if not (root/'etc/resolv.conf').is_symlink():(root/'etc/resolv.conf').unlink();(root/'etc/resolv.conf').symlink_to('/run/systemd/resolve/stub-resolv.conf')
     for f in (root/'var/log').rglob('*'):
         if f.is_file() and not f.is_symlink():f.write_bytes(b'')
+    # Each NAS creates its own machine identity at its first start.
+    (root/'etc/machine-id').write_text('')
+    dbus=root/'var/lib/dbus/machine-id'
+    if dbus.exists() or dbus.is_symlink():dbus.unlink();dbus.symlink_to('/etc/machine-id')
     archive=out/'rootfs.tar.gz';subprocess.run(['tar','--numeric-owner','--acls','--xattrs','-czf',str(archive),'-C',str(root),'.'],check=True)
     shutil.copy2(root/'boot'/('vmlinuz-'+KERNEL),out/'kernel');shutil.copy2(BASE/'board.dtb',out/'board.dtb')
     for name in ('recovery-init','installed-init','lincstation-readme.md'):shutil.copy2(BASE/'templates'/name,out/name)

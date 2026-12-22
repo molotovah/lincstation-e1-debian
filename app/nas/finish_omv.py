@@ -10,6 +10,7 @@ def main():
     require(Path('/sys/block/mmcblk0/device/cid').read_text().strip()==plan['emmc_cid'],'Wrong eMMC')
     env=dict(os.environ,DEBIAN_FRONTEND= 'noninteractive',LANG='C.UTF-8',APT_LISTCHANGES_FRONTEND='none')
     def cmd(*args,**kw):return subprocess.run(args,check=True,env=env,**kw)
+    cmd('ssh-keygen','-A') # adds the key types that are missing; existing keys stay
     cmd('systemctl','enable','--now','systemd-resolved.service');cmd('resolvectl','dns','eth0',plan['dns'])
     if subprocess.run(['dpkg-query','-W','-f=${db:Status-Status}','openmediavault'],capture_output=True,text=True).stdout.strip()!='installed':
         cmd('apt-get','update');cmd('apt-get','-y','--no-install-recommends','install','gnupg','curl','psmisc')
