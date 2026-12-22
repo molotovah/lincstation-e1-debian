@@ -1,0 +1,73 @@
+"""Formats, guards and personalised images. These tests also run on Windows."""
+import gzip,hashlib,io,json,os,stat,struct,subprocess,sys,tarfile,tempfile,unittest,zlib
+from pathlib import Path
+from unittest.mock import patch
+APP=Path(__file__).resolve().parents[1]/'app';sys.path[:0]=[str(APP),str(APP/'nas')]
+import bootimg,e1lib as lib,personalise,progress,remote
+def cpio_entries(data):
+    i=0;entries={}
+    while True:
+        assert data[i:i+6]==b'070701',i;f=[int(data[i+6+n*8:i+14+n*8],16) for n in range(13)];name=data[i+110:i+109+f[11]].decode();p=(i+113+f[11])&~3
+        if name=='TRAILER!!!':return entries
+        entries[name]=(f[1],data[p:p+f[6]],f[9:11]);i=(p+f[6]+3)&~3
+class Formats(unittest.TestCase):
+    def setUp(self):t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup);self.dir=Path(t.name)
+    def sector(self):
+        b=bytearray(512);b[:5]=b'\0AB0\x01';b[12:16]=bytes([15,0,1,0]);b[28:32]=struct.pack('>I',zlib.crc32(b[:28]));b[32:]=os.urandom(480);return bytes(b)
+    def test_slot_change_keeps_the_rest(self):
+        old=self.sector();new=lib.update_ab(old,[15,2,0,0],[14,0,1,0]);self.assertEqual(new[32:],old[32:]);self.assertEqual(lib.read_ab(new),([15,2,0,0],[14,0,1,0]))
+    def test_bad_crc_refused(self):
+        b=bytearray(self.sector());b[8]^=1
+        with self.assertRaises(RuntimeError):lib.update_ab(b,[15,2,0,0],[14,0,1,0])
+    def test_slots_write_only_one_sector(self):
+        f=self.dir/'misc';old=os.urandom(2048)+self.sector()+os.urandom(1000);f.write_bytes(old);lib.write_ab(f,[15,2,0,0],[14,0,1,0]);new=f.read_bytes();self.assertEqual((new[:2048],new[2560:]),(old[:2048],old[2560:]))
+    def test_oversized_or_wrong_image_refused(self):
+        f=self.dir/'boot';f.write_bytes(b'ANDROID!'+bytes(100))
+        with self.assertRaises(RuntimeError):lib.padded_image(f)
+        b=bytearray(100);b[:8]=b'ANDROID!';struct.pack_into('<I',b,40,2);f.write_bytes(b)
+        with patch.object(lib,'BOOT_SIZE',80),self.assertRaises(RuntimeError):lib.padded_image(f)
+    def test_boot_image_round_trip(self):
+        parts=dict(kernel=b'k'*5000,ramdisk=b'r'*2048,second=b's',recovery_dtbo=b'o'*10,dtb=b'd'*3000);self.assertEqual(bootimg.unpack(bootimg.pack(*parts.values(),'console=x')),parts)
+        files={'rk-kernel.dtb':b'a'*600,'logo.bmp':b'b','logo_kernel.bmp':b'c'*512};self.assertEqual(bootimg.resource_unpack(bootimg.resource_pack(files)),files)
+    def test_personalised_images(self):
+        templates=APP.parent/'images/templates';logo,dtbo=b'logo'*10,b'dtbo';backup=self.dir/'backup';backup.mkdir()
+        (backup/'boot_b.img').write_bytes(bootimg.pack(b'k',b'r',bootimg.resource_pack({'rk-kernel.dtb':b'x','logo.bmp':logo,'logo_kernel.bmp':logo}),dtbo,b'd','c'))
+        base=b''.join(lib.cpio_records([('bin',stat.S_IFDIR|0o755,b'',0,0),('bin/busybox',stat.S_IFREG|0o755,b'bb',0,0)]));files={'kernel':b'K','board.dtb':b'D','ramdisk-base.cpio.gz':gzip.compress(base),'rootfs.tar.gz':b'R'}
+        for n in ('recovery-init','installed-init','lincstation-readme.md'):files[n]=(templates/n).read_bytes()
+        import zipfile;package=self.dir/'p.zip'
+        with zipfile.ZipFile(package,'w') as z:
+            z.writestr('manifest.json',json.dumps({'version':'v','kernel':lib.KERNEL,'files':{n:{'sha256':hashlib.sha256(d).hexdigest(),'bytes':len(d)} for n,d in files.items()}}))
+            for n,d in files.items():z.writestr(n,d)
+        plan=dict(factory_mac='02:00:00:00:00:01',nas_ip='192.0.2.5',prefix=24,gateway='192.0.2.1',dns='192.0.2.1',root_uuid='UUID-1',emmc_cid='cid',user='nas');h=lambda b:hashlib.sha256(b).hexdigest()
+        with patch.object(personalise,'STOCK_PARTS',{'recovery_dtbo':h(dtbo),'logo.bmp':h(logo),'logo_kernel.bmp':h(logo)}):hosts=personalise.personalise(package,plan,backup,self.dir/'out','ssh-ed25519 OWNER')
+        for kind in ('recovery','installed'):
+            entries=cpio_entries(gzip.decompress(bootimg.unpack((self.dir/'out'/(kind+'.img')).read_bytes())['ramdisk']));self.assertEqual(entries['bin/busybox'][1],b'bb');self.assertEqual(entries['init'][0],stat.S_IFREG|0o755)
+            self.assertNotRegex(entries['init'][1],rb'@[A-Z_]+@');self.assertEqual(entries['etc/e1-recovery'][1],b'UUID-1\n');self.assertEqual(entries['root/.ssh/authorized_keys'][1],b'ssh-ed25519 OWNER\n');self.assertEqual(entries['dev/console'][2],[5,1])
+            self.assertTrue(entries['etc/ssh/ssh_host_ed25519_key.pub'][1].decode().startswith(hosts['recovery']));self.assertNotIn(b'\r',entries['init'][1])
+        with tarfile.open(self.dir/'out/overlay.tar.gz') as t:
+            self.assertEqual({(m.uid,m.gid) for m in t.getmembers()},{(0,0)});self.assertEqual(json.load(t.extractfile('./etc/lincstation-install.json')),plan);self.assertNotRegex(t.extractfile('./usr/local/share/doc/lincstation/README.md').read(),rb'@[A-Z_]+@')
+            self.assertEqual(t.getmember('./etc/ssh/ssh_host_ed25519_key').mode,0o600)
+    def test_new_keys_are_usable(self):
+        private,line=remote.new_key('me');key=remote.paramiko.Ed25519Key.from_private_key(io.StringIO(private));self.assertEqual(line,'ssh-ed25519 '+key.get_base64()+' me')
+    def test_other_server_key_is_refused(self):
+        _,line=remote.new_key('x');key=remote.paramiko.Ed25519Key.from_private_key(io.StringIO(remote.new_key('y')[0]))
+        with self.assertRaisesRegex(RuntimeError,'Another device'):remote.Pinned(' '.join(line.split()[:2])).missing_host_key(None,'h',key)
+    @unittest.skipIf(os.name!='posix','needs sh')
+    def test_setup_script_arrives_intact(self):
+        script=remote.setup_script('test','ssh-ed25519 OWNER e1');lines=remote.typed_lines(script,'e1-unit-'+str(os.getpid()));self.assertTrue(all(len(l)<1000 for l in lines))
+        typed='\n'.join(lines).replace('| sh; rm','| cat; rm');self.assertEqual(subprocess.run(['sh'],input=typed,capture_output=True,text=True).stdout,script);subprocess.run(['sh','-n'],input=script,text=True,check=True)
+class ProgressTests(unittest.TestCase):
+    def test_bar_shows_recent_speed(self):
+        now=[0.0];seen=[];r=progress.Reporter(lambda *a:seen.append(a),lambda:now[0]);done=0
+        for i in range(200):now[0]+=1;done+=10**7 if i<100 else 10**8;r('Copying',done,2*10**10)
+        self.assertEqual(seen[-1],(.55,'Copying: 55%  (11.0 GB of 20.0 GB)  -  about 2 min left'))
+    def test_nas_lines_are_separated_from_errors(self):
+        seen=[];rest=progress.relay([progress.MARK+json.dumps(['x',1,2])+'\n','boom\n',b'last\n',progress.MARK+'garbage\n'],lambda *a:seen.append(a));self.assertEqual((seen,rest),([('x',1,2)],['boom\n','last\n']))
+    def test_apt_output(self):
+        seen=[];w=progress.AptWatch(lambda *a:seen.append(a))
+        for l in ['3 upgraded, 217 newly installed, 1 to remove and 5 not upgraded.','Setting up php-common (2:96) ...',"Running script '60nfs.sh' ..."]:w.line(l)
+        self.assertEqual(seen[0],(0,'Installing 220 packages'));self.assertEqual(seen[1][1],'1 of 220 packages installed');self.assertIsNone(seen[2][0])
+    def test_worn_disk_is_flagged_even_if_smart_passes(self):
+        row=lambda n,v:f'{n:3} Name 0x0033 158 158 140 Pre-fail Always - {v}'
+        good,worn=progress.disks_report('DISK /dev/sda\nSerial Number:    GOOD\n'+row(5,0)+'\nDISK /dev/sdb\nSerial Number:    WORN\n'+row(5,355)+'\n'+row(9,54843)+'\n'+row(197,7)+'\n');self.assertIn('no bad sectors',good);self.assertIn('WARNING, 355 reallocated sectors, 7 unreadable',worn)
+if __name__=='__main__':unittest.main()

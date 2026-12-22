@@ -1,0 +1,5 @@
+{
+  "board_source": "https://raw.githubusercontent.com/torvalds/linux/7711f4417f1870e4bfbee1a7d501f789255bc7aa/arch/arm64/boot/dts/rockchip/rk3568-lincstation-e1.dts",
+  "kernel_dependencies": "https://github.com/gregkh/linux/tree/v6.12.113",
+  "tested_dtb_sha256": "1fce124bfe67804135ad04f40756754aa7b149fab9794a9dfc3f2716848da933"
+}

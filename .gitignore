@@ -14,3 +14,10 @@ owner-key*
 credentials.json
 LOGIN.txt
 plan.json
+console-password.txt
+hosts.json
+app/release.json
+/build/
+/dist/
+*.spec
+*.zip

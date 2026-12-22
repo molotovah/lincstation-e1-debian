@@ -1,9 +1,14 @@
-# Source and license notes
+# Third-party software
 
-- `installer/assets/mkbootimg.py`, `installer/assets/unpack_bootimg.py` and `installer/assets/gki/generate_gki_certificate.py`: AOSP mkbootimg tooling, Apache License 2.0. Upstream notices remain in the files; license text is in `LICENSES/Apache-2.0`.
-- `installer/assets/resource_tool.c`: Rockchip U-Boot resource image utility, copyright 2008–2015 Fuzhou Rockchip Electronics Co., Ltd; GPL-2.0-or-later. The source is included and compiled locally; GPL v2 text is in `LICENSES/GPL-2`.
-- `installer/assets/e1-board.dts`: E1 board source from the commit identified in `installer/assets/SOURCES.json`, adapted to Linux v6.12.113 includes, with stock DTBO compatibility (`chosen`/`reboot_mode`), the tested PMIC restart change, and always-on Wi-Fi module supplies. SPDX GPL-2.0-or-later OR MIT; distributed here under the GPL option. The tested compiled DTB is `installer/assets/e1-tested-board.dtb`.
-- `installer/assets/kernel-tree/`: complete version-matched include files used by the patched DTS. Original notices/SPDX identifiers are retained; exact upstream URLs are in `dependency-sources.json`. These Linux sources and the derived DTB are distributed under GPL v2 where that option is offered; individual source headers retain their additional permissive alternatives.
-- Original migration/desktop/VNC glue in `installer/` is provided under the MIT license in `LICENSE`. No warranty is offered.
+## In this repository
 
-Debian packages are fetched from their signed repositories and are not redistributed here. Recipient stock firmware, logos, backups, root archives and generated private keys are not part of this public bundle.
+- `sources/e1-board.dts`: E1 device tree from the Linux commit named in `sources/SOURCES.json`, adapted to Linux 6.12.113 (stock DTBO compatibility, power-off, always-on Wi-Fi supplies). GPL-2.0-or-later OR MIT; distributed here under the GPL. `images/board.dtb` is the tested compiled version. `sources/rebuild-dtb.sh` compiles it again.
+- `sources/kernel-tree/`: the Linux include files needed to compile it. Their notices are kept; `dependency-sources.json` gives the exact origin. GPL v2 text: `LICENSES/GPL-2`.
+- Everything else is under the MIT licence in `LICENSE`.
+
+## In the downloads
+
+- `e1-images.zip` contains unmodified Debian 13 packages, each under its own licence (see `/usr/share/doc/*/copyright` on the NAS). This includes the Linux kernel and BusyBox (GPL-2.0) and redistributable Realtek firmware. `packages.txt`, next to it, lists every package and source version. Debian keeps the sources at <https://snapshot.debian.org>.
+- `LincStation-E1-Assistant.exe` contains Python, Tcl/Tk, [paramiko](https://github.com/paramiko/paramiko) (LGPL-2.1), [cryptography](https://github.com/pyca/cryptography) (Apache-2.0 or BSD), tzlocal (MIT) and the PyInstaller loader. You can build it with another version of paramiko: change `app/requirements.txt` and follow `.github/workflows/build.yml`.
+
+The NAS downloads OpenMediaVault from its own repository. LincOS, its logos, backups and personal keys are never part of the downloads: the assistant takes the logos from the owner's own backup.

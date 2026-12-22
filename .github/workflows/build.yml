@@ -1,0 +1,73 @@
+name: Build
+on:
+  push:
+    branches: [main, windows-app]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'development' }}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: pip install -r app/requirements.txt
+      - run: python -m unittest discover -s tests
+  images:
+    # Native ARM64 computer: no emulation needed.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Linux images
+        run: |
+          mkdir out
+          docker run --rm --privileged -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo:ro" -v "$PWD/out:/out" debian:trixie sh -euc '
+            apt-get update -qq; apt-get install -y -qq --no-install-recommends python3 >/dev/null
+            python3 /repo/images/build.py /work "$0"; cp /work/e1-images.zip /work/packages.txt /out/; chmod a+r /out/*' "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with: {name: images, path: out/, compression-level: 0}
+  app:
+    needs: [test, images]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - uses: actions/download-artifact@v4
+        with: {name: images, path: images-out}
+      - run: pip install -r app/requirements.txt pyinstaller
+      - run: python -m unittest discover -s tests
+      - name: Build the app
+        shell: bash
+        run: |
+          # The app accepts only the Linux images built together with it.
+          python app/release_info.py "$VERSION" images-out/e1-images.zip
+          pyinstaller --onefile --windowed --name LincStation-E1-Assistant --paths app --paths app/nas --hidden-import gui --collect-data tzdata --add-data "app/nas;nas" --add-data "app/release.json;." app/main.py
+      - name: Check the finished app
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/LincStation-E1-Assistant.exe -ArgumentList '--self-test' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'The app did not finish its self-test' }
+          if ($p.ExitCode -ne 0) { throw "Self-test failed: $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with: {name: app, path: dist/LincStation-E1-Assistant.exe}
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: files, merge-multiple: true}
+      - name: Publish as a pre-release, until it is tested on a real NAS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd files; sha256sum * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --prerelease --title "LincStation E1 Assistant $GITHUB_REF_NAME" --generate-notes

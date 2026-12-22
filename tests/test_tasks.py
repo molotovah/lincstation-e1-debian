@@ -1,0 +1,66 @@
+"""The three tasks on a simulated NAS, also with interruptions at every operation."""
+import os,shutil,sys,tempfile,unittest
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+if os.name=='posix':from fake_nas import CID,Cut,world
+@unittest.skipIf(os.name!='posix','The simulated NAS needs Linux or macOS')
+class Tasks(unittest.TestCase):
+    def setUp(self):t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup);self.dir=Path(t.name)
+    def original(self,nas):
+        self.assertEqual(nas.mode,'stock');now=nas.state();self.assertEqual({i:d for i,d in now.items() if d!=nas.stock[i]},{});self.assertEqual(nas.slots(),([14,0,1,0],[15,0,1,0]))
+    def test_backup_leaves_lincos_unchanged(self):
+        with world(self.dir) as (nas,run,folder):
+            run('backup');self.original(nas);self.assertTrue((folder/'backup/emmc-full-offline.img.gz').is_file())
+    def test_install_then_restore(self):
+        with world(self.dir) as (nas,run,folder):
+            result,ui=run('install');self.assertEqual((nas.mode,nas.slot),('installed','a'));self.assertIn('Password',result['copy']);self.assertIn(result['copy']['Password'],(folder/'LOGIN.txt').read_text())
+            self.assertEqual([s[:2] for s in ui.steps[1:]],[(i,7) for i in range(1,8)])
+            run('restore');self.original(nas)
+            # A second installation must work with the same folder and backup.
+            run('install');self.assertEqual(nas.mode,'installed')
+    def test_folder_can_be_moved(self):
+        with world(self.dir) as (nas,run,folder):
+            run('install');import json;f=folder/'backup/manifest.json';d=json.loads(f.read_text());d['offline']['file']='C:\\Users\\Someone\\backup\\emmc-full-offline.img.gz';f.write_text(json.dumps(d));run('restore');self.original(nas)
+    def test_refusing_erases_nothing(self):
+        with world(self.dir) as (nas,run,folder):
+            with self.assertRaisesRegex(RuntimeError,'Nothing was erased'):run('install',erase=False)
+            self.original(nas);run('install');before=nas.state()
+            with self.assertRaisesRegex(RuntimeError,'Nothing was erased'):run('restore',erase=False)
+            self.assertEqual(before,nas.state())
+    def test_restore_without_backup_touches_nothing(self):
+        with world(self.dir) as (nas,run,folder):
+            with self.assertRaisesRegex(RuntimeError,'No complete LincOS backup'):run('restore')
+            self.assertEqual(nas.events,0)
+    def test_damaged_backup_is_refused_before_any_write(self):
+        with world(self.dir) as (nas,run,folder):
+            run('install');f=folder/'backup/emmc-full-offline.img.gz';data=bytearray(f.read_bytes());data[len(data)//2]^=1;f.write_bytes(data);disk=nas.part(19).read_bytes()
+            with self.assertRaisesRegex(RuntimeError,'Full backup changed'):run('restore')
+            self.assertEqual(disk,nas.part(19).read_bytes())
+    def test_unknown_lincos_is_refused(self):
+        with world(self.dir) as (nas,run,folder):
+            nas.part(12).write_bytes(nas.stock[12][:-1]+b'x');before=nas.state()
+            with self.assertRaisesRegex(RuntimeError,'Unsupported stock firmware'):run('install')
+            self.assertEqual(before,nas.state())
+    def interrupted(self,task,prepare,check):
+        """Stop at every operation, with and without a power cut, then simply start the same task again."""
+        with world(self.dir/'count') as (nas,run,folder):
+            for t in prepare:run(t)
+            first=nas.events;run(task);total=nas.events-first
+        for power_cut in (False,True):
+            for n in range(1,total+1):
+                with self.subTest(task=task,operation=n,power_cut=power_cut),world(self.dir/f'{power_cut}{n}') as (nas,run,folder):
+                    for t in prepare:run(t)
+                    nas.cut=nas.events+n
+                    try:run(task)
+                    except (Cut,RuntimeError):pass
+                    where=nas.log[-1];nas.cut=None
+                    if power_cut:nas.boot()
+                    try:run(task)
+                    except Exception as e:raise AssertionError(f'after a stop at {where!r}: {type(e).__name__} {e}') from e
+                    check(nas)
+                shutil.rmtree(self.dir/f'{power_cut}{n}',ignore_errors=True)
+    def installed(self,nas):self.assertEqual((nas.mode,nas.slot),('installed','a'))
+    def test_interrupted_backup(self):self.interrupted('backup',[],self.original)
+    def test_interrupted_install(self):self.interrupted('install',[],self.installed)
+    def test_interrupted_restore(self):self.interrupted('restore',['install'],self.original)
+if __name__=='__main__':unittest.main()

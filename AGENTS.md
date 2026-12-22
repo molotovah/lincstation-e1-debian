@@ -1,31 +1,49 @@
-# Notes for AI coding agents
+# Notes for developers and coding agents
 
-This repository has what an agent needs to run a LincStation E1 migration: the staged CLI in `installer/e1-migrate.py`, the full procedure in [docs/INSTALL.md](docs/INSTALL.md), and the tested limits in [docs/VALIDATION.md](docs/VALIDATION.md). Read INSTALL.md completely before running anything against a NAS.
+## Layout
 
-## Run the stages in order
+```
+app/main.py         starts the window, or a text version with --cli
+app/gui.py          the window: one question per page
+app/engine.py       the three tasks; detects what the NAS runs and continues from there
+app/personalise.py  adds keys, addresses and the owner's stock logos to the generic Linux images
+app/remote.py       SSH (paramiko), including the LincOS Console service
+app/stockimage.py   reads partitions from a full eMMC backup
+app/nas/            programs sent to the NAS; device.py is the only one that writes partitions
+images/build.py     builds the generic Linux images (Debian 13 container, root)
+images/templates/   files placed in those images
+sources/            device tree source of images/board.dtb
+tests/              unit tests, and the three tasks on a simulated NAS
+```
 
-`init → root → backup → build → stage-a → reboot → verify-a → backup-offline → return-stock → reboot → root → verify-stock → stage-a → reboot → verify-a → restore-stock --dry-run → restore-stock --write → reboot → root → verify-restore → stage-a → reboot → verify-a → stage-b → reboot → verify-b → install → reboot → verify-debian → finish`
+## How an installation works
 
-`python3 e1-migrate.py --work WORK status` shows which stages have completed. After each `reboot`, the CLI prints which system came back and the next command to run.
+| The NAS runs | Slot A | Slot B | Next action |
+| --- | --- | --- | --- |
+| LincOS | original | LincOS | copy the start-up partitions, write recovery to A, restart |
+| Recovery from A | recovery | LincOS | copy the whole eMMC, write recovery to B, restart |
+| Recovery from B | recovery | recovery | write Debian to `userdata`, its boot image to A, restart |
+| Debian from A | Debian | recovery | install OpenMediaVault |
 
-## Steps that need the human
+Going back runs the same way in reverse. A slot being written is first marked unusable, so an interrupted write is repeated by choosing the task again.
 
-Stop and ask the user to do these:
+## Rules
 
-- **Turn on SSH** in the LincOS Console page, and type its password when `root` asks for it. See the README.
-- **Turn on network ADB** at the NAS only on LincOS versions without the Console page ([docs/ADB.md](docs/ADB.md)): HDMI monitor and keyboard, Ctrl+N, Wi-Fi, Wireless debugging, pairing, the firewall rule, and accepting the "Allow debugging?" prompt. This has to be redone after every reboot back into Android.
-- **Power cycles.** If `reboot` reports that the NAS hasn't come back, ask the user to unplug the power cable for 10 seconds, plug it back in, and switch it on. Never treat a power cycle as a successful software reboot.
-- **Software choices** at `init`: headless, or the desktop with app groups and VNC.
-- **Confirmation before every destructive stage.** `stage-a`, `stage-b`, `return-stock`, `recovery-a`, `finish-restore`, `restore-stock` and `install` need `--write`. `install` and `restore-stock` also need `--erase-emmc-userdata` with the exact eMMC CID, and replace the eMMC userdata partition. Show the user the stage and the CID, and wait for an explicit yes.
+- Do not remove or weaken the checks in `app/nas/device.py`: firmware hashes, eMMC identity, partition layout, running slot, readback.
+- Arm a new boot slot with **two** tries. This bootloader never starts a slot armed with one.
+- Never write the bootloader, trust, GPT, DTBO or vbmeta partitions, or the SATA disks.
+- Never commit, print or upload anything from a backup folder: keys, passwords, backups, personalised images.
+- Ask the owner before any task that erases, and before a power cycle.
 
-## Never do these
+## Test and release
 
-- Remove or weaken guards: stock firmware hashes, CID and partition checks, `--write`, or the verify-before-next-stage files.
-- Arm a boot slot with one try. This bootloader needs **two**.
-- Write the bootloader, GPT, DTBO or slot B outside the provided stages, or touch the SATA disks.
-- Rerun a failed destructive stage blindly. Read its output and report it to the user.
-- Commit, print or upload anything from the private work directory: SSH keys, `credentials.json`, `LOGIN.txt`, backups or built images.
+```sh
+pip install -r app/requirements.txt
+python -m unittest discover -s tests
+```
 
-## Developing the toolkit
+`tests/test_tasks.py` stops each task at every operation, with and without a power cut, then starts it again.
 
-Run `cd installer && python3 -m unittest discover -s tests -v` and `python3 -m py_compile *.py` after any change. Keep `install-desktop.sh` app group names in sync with `APP_GROUPS` in `e1lib.py`.
+GitHub Actions tests every push, builds the Linux images on ARM64, and builds the Windows program. A `v*` tag publishes both as a pre-release. Test it on a NAS, then clear the pre-release mark. The program accepts only the images built with it (SHA-256).
+
+To support another LincOS version, add its hashes to `FIRMWARES` in `app/nas/e1lib.py`, after a check on a device that runs it.

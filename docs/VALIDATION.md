@@ -1,62 +1,22 @@
-# Validation — 2026-10-22
+# What was tested
 
-## Original migrated E1
+Two LincStation E1 units were used: the original author's (October 2026) and a second one with LincOS v2.00.10-1.20261211 (December 2026).
 
-- Debian 13.7 ARM64, Linux 6.12.113+deb13-arm64, OMV 8.5.12-1.
-- Normal boot of the corrected native rebuilt installed image returned in 72 seconds; installed root and SSH/OMV/boot-success services verified, A marked successful, recovery B preserved.
-- HDMI 1920×1080/60 Hz, direct Mali-G52/Panfrost rendering with Mesa 25.0.7.
-- 720p H.264/AAC test completed using mpv GPU rendering and CPU video decode; HDMI ALSA initialized. Test audio was silent, so audible output was not confirmed.
-- LXDE panel/desktop applied live without closing user applications; complete LXDE selected for next `startx`. VLC, Firefox ESR and listed basics installed. No graphical display manager.
-- x11vnc 0.9.17 bound to loopback only. SSH tunnel, VNC password authentication and all 2,073,600 framebuffer pixels verified. Approximately 19 MiB process RSS. No synthetic input was injected into the user's active session.
-- No failed systemd units at the final read-only check.
+## The assistant
 
-## Reusable toolkit build and tests
+- **Simulated NAS:** backup, installation and restore pass. Each task was also stopped at every operation, with and without a power cut, then started again: each one finished correctly.
+- **Real NAS:** not yet run from start to end.
 
-A clean debootstrap build ran on a Debian 13 ARM64 helper using **new test keys, a fictitious CID/MAC and a documentation-only NAS IP**. It did not flash or reboot the working NAS.
+## Not tested
 
-| Artifact | Bytes | SHA-256 |
-| --- | ---: | --- |
-| Recovery image | 143,316,992 | `e9a515cd770e9f55eac9fe9fdc77b99b001971be31cd3d31ca103ecd67a5d25b` |
-| Installed boot image | 143,316,992 | `6a5f633f098d9fcf603d1c4ffbcaad7e2ad739ff7e0987f0f06619f38259e511` |
-| Initial test root archive | 308,273,695 | `d6b2ba13748f390aacc0907b797df95bc76d7fd8398b4b34403f0005817c4ed7` |
+- Interrupting a task on a real NAS.
+- Repair through Rockchip maskrom mode, if both boot slots are lost.
+- Other LincOS versions, other E1 board revisions, NVMe disks.
+- Joining a Wi-Fi network, Bluetooth pairing.
 
-These are **private test artifacts, not downloads or images to flash**. Recipient builds have different keys, UUIDs, identities and hashes. Both test boot images fit the 157,286,400-byte partitions, with 13,969,408 bytes remaining.
+## Command-line version on a second E1
 
-- RAM SSH configuration and required Python imports passed in the recovery chroot.
-- Both actual compressed CPIO archives were parsed and confirmed to contain executable 0755 `/init` and BusyBox.
-- Stock DTBO application passed and did not reintroduce `system-power-controller`.
-- The included device-tree sources/dependencies compiled successfully. Rebuilt DTB SHA was `cff5da79bfefe04a41858032db0c0c2e0c8bec422a5aca6d533bb8ea2628f8be`; decompiling the rebuilt and hardware-tested DTBs produced **identical DTS text**. Binary hashes differ due to representation, so the installer continues using the independently pinned tested binary.
-- Eight guard/format tests passed on macOS and Debian ARM64. Python compilation and shell syntax checks passed.
-- Final maintenance-helper additions compiled in the clean target root; installed SSH configuration validated and dpkg audit was clean. These additions were checked after the initial archive build, so that archive's hash above identifies the initial test artifact.
-- Build publication ownership was corrected and checked: the non-root helper user can read manifests, images, root archive and host-key pins; extracted rootfs ownership remains intact.
-
-## macOS helper build (Intel Mac, Docker Desktop)
-
-The `build` stage ran through the macOS container path on an Intel Mac. Docker Desktop emulated ARM64 for the whole build, which took about 48 minutes. It used the tested unit's stock boot images, a new SSH key, a made-up eMMC ID and MAC address, and a documentation-only IP address. Nothing was flashed.
-
-| Artifact | Bytes |
-| --- | ---: |
-| Recovery image | 143,413,248 |
-| Installed boot image | 143,415,296 |
-| Root archive | 308,405,501 |
-
-- All three artifacts matched the build manifest's hashes after being copied out of the container.
-- Both images fit the 157,286,400-byte boot partition, and each contains the hash-pinned tested DTB.
-- The kernel was byte-identical to the one booted on the E1 (37,728,192 bytes).
-- Both RAM disks contain an executable 0755 `/init`, BusyBox, SSH, Python 3.13 with its shared libraries, and the kernel modules. The recovery Python ran inside the build.
-
-Running the build in emulation turned up four problems that a native Pi build hides, all now fixed:
-
-- The minimal Debian image has no CA certificates, so HTTPS downloads failed.
-- The build root used the NAS's DNS server, which may not be reachable from the helper.
-- The helper lacked `systemctl` and `ssh-keygen`.
-- `ldd` crashes under QEMU, which silently left out Python's libraries. Libraries are now found with `readelf`, and a missing library stops the build.
-
-The x86-64 Linux path uses the same emulation; see [the second E1](#second-e1-install-and-return-to-lincos). Apple Silicon Macs run the container natively and haven't been tested yet either.
-
-## Second E1: install and return to LincOS
-
-Run on 2026-12-22 on a second E1 with LincOS v2.00.10-1.20261211, from Ubuntu in WSL 2 on an x86-64 Windows PC. Installed headless.
+Run on 2026-12-22 on a second E1 with LincOS v2.00.10-1.20261211, from Ubuntu in WSL 2 on an x86-64 Windows PC. This was the command-line version that came before the assistant (commit `5a0839d`). The assistant uses the same on-device program and image format.
 
 | Step | Result | Time |
 | --- | --- | ---: |
@@ -71,32 +31,9 @@ Run on 2026-12-22 on a second E1 with LincOS v2.00.10-1.20261211, from Ubuntu in
 
 All restarts worked without a power cycle.
 
-**Limits of this run**
+## Power-off
 
-- After the first restore, the owner checked LincOS in its web page. After the return from Debian, only the boot, SSH access, eMMC identity and partition hashes were checked.
-- `backup` was run with `--from-image`, on an image made beforehand over the network. The streaming mode of `backup` was not run here; `backup-offline` uses the same code.
-- The desktop, VNC, Wi-Fi connection and NVMe slots were not tested on this unit.
-- An interrupted restore and Rockchip maskrom mode were not tested.
-
-The run turned up two problems, now fixed: LincOS creates a new SSH host key at every start, which blocked `root` after a restart, and the OMV Updates page returned errors until the package lists were read again.
-
-## CPU benchmark (Geekbench 6)
-
-| Single-core | Multi-core | Result |
-| ---: | ---: | --- |
-| **230** | **605** | [browser.geekbench.com/v6/cpu/19377989](https://browser.geekbench.com/v6/cpu/19377989) |
-
-- Geekbench 6.7.1 Preview for Linux AArch64, the official ARM64 build. Run on October 22, 2026, it took 28 minutes 10 seconds.
-- Debian 13 with kernel `6.12.113+deb13-arm64`, 4 cores, and 3.81 GB RAM. The `schedutil` governor was left at its default, with a 1.992 GHz maximum.
-- Peak sampled SoC temperature was 52.5 °C.
-- OMV, the HDMI desktop and VNC were left running. This is one live-system run, not an average of isolated runs.
-- SSH, nginx and the OMV engine were active afterwards, with no failed systemd units.
-
-## Power-off and automatic desktop login
-
-**Power-off.** `systemctl poweroff` dropped the NAS off the network about 8 seconds after the command, and it stayed off. The previous boot's journal ends with filesystem sync and "System Power Off". With the PMIC's `system-power-controller` property removed, Linux powers off through PSCI. Pressing the front power button brought it back into installed slot A in about 30–40 seconds. Wi-Fi, Bluetooth and the `balanced` fan profile were all active after that boot, with no failed units. A second `systemctl poweroff` was checked by eye: the board powered off completely, with no lights, the fan stopped and the hard drives spun down.
-
-**Automatic desktop login.** `lincstation-autologin on greg` added a `getty@tty1` autologin drop-in and a `startx` block to `~/.profile`. After restarting `getty@tty1`, a tty1 session started with Xorg, LXDE, lxpanel and the tunneled `x11vnc`. Running it twice didn't duplicate the profile block. `off` removed both the drop-in and the block. Unknown commands and the `root` user were rejected.
+`systemctl poweroff` dropped the NAS off the network about 8 seconds after the command, and it stayed off. The previous boot's journal ends with filesystem sync and "System Power Off". With the PMIC's `system-power-controller` property removed, Linux powers off through PSCI. Pressing the front power button brought it back into installed slot A in about 30–40 seconds. Wi-Fi, Bluetooth and the `balanced` fan profile were all active after that boot, with no failed units. A second `systemctl poweroff` was checked by eye: the board powered off completely, with no lights, the fan stopped and the hard drives spun down.
 
 ## Fan curve
 
@@ -160,9 +97,3 @@ A 20-second 1080p30 H.264 High-profile clip (600 frames), decoded to `fakesink`:
 - GStreamer ranks `v4l2slh264dec` (primary + 1) above `avdec_h264` (primary), and `playbin` chose the hardware decoder automatically.
 - VLC and mpv decode through Debian's FFmpeg, which supports only stateful V4L2 decoders, so they can't use this one.
 - Parole was installed (4 packages, nothing removed), but it wasn't launched against a display. Its automatic decoder choice comes from the `playbin` test above.
-
-## Limits
-
-The generalized root-access/backup/flash/finish sequence has not been executed end to end on a second stock E1. The tested images above were not booted on hardware. The manual hardware path and individual desktop/VNC setup were exercised on the original NAS; that does not prove every newly generalized stage or recipient firmware variant.
-
-Do not infer support for other E1 firmware hashes, board revisions, kernel versions, hardware decoding beyond the tested H.264 path, 4K playback, Wi-Fi association or throughput, Bluetooth pairing, NVMe population, or automatic Android restoration. On-device writes intentionally require explicit stages and matching identities, and unknown stock firmware is rejected.
