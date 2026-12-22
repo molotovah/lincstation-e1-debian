@@ -42,3 +42,10 @@ class Tracker:
         """Share of the task that is done, from 0 to 1. It never goes back."""
         if not self.starts:return 0
         spent=self.clock()-self.starts[0];self.highest=max(self.highest,min(spent/max(spent+self.left(),1),.99));return self.highest
+    def curve(self,cells):
+        """The speeds of the running transfer as at most `cells` points between 0 and 1, and the highest speed."""
+        if len(self.speeds)<2:return [],0
+        first,last=self.speeds[0][0],self.speeds[-1][0];groups={}
+        for at,speed in self.speeds:groups.setdefault(int((at-first)/(last-first)*(cells-1)),[]).append(speed)
+        values=[(k/(cells-1),sum(v)/len(v)) for k,v in sorted(groups.items())];peak=max(v for _,v in values)
+        return [(x,v/(peak or 1)) for x,v in values],peak

@@ -4,7 +4,8 @@
 
 ```
 app/main.py         starts the window, or a text version with --cli
-app/gui.py          the window: one question per page
+app/gui.py          connects the window and the engine
+app/ui/Main.qml     draws the window (Qt Quick), one question per page
 app/engine.py       the three tasks; detects what the NAS runs and continues from there
 app/personalise.py  adds keys, addresses and the owner's stock logos to the generic Linux images
 app/remote.py       SSH (paramiko), including the LincOS Console service

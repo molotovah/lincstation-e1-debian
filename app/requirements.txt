@@ -1,3 +1,4 @@
 paramiko==5.1.0
 tzlocal>=5.3,<6
 tzdata
+PySide6-Essentials==6.12.1
