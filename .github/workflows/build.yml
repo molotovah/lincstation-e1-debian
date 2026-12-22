@@ -54,6 +54,12 @@ jobs:
           $p = Start-Process dist/LincStation-E1-Assistant.exe -ArgumentList '--self-test' -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'The app did not finish its self-test' }
           if ($p.ExitCode -ne 0) { throw "Self-test failed: $($p.ExitCode)" }
+      - name: Make the pictures of the guide
+        run: |
+          pip install pillow
+          python tests/screenshots.py screenshots
+      - uses: actions/upload-artifact@v4
+        with: {name: screenshots, path: screenshots/}
       - uses: actions/upload-artifact@v4
         with: {name: app, path: dist/LincStation-E1-Assistant.exe}
   release:
@@ -64,7 +70,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: {path: files, merge-multiple: true}
+        with: {path: files, pattern: '[ai][pm]*', merge-multiple: true}
       - name: Publish as a pre-release, until it is tested on a real NAS
         env:
           GH_TOKEN: ${{ github.token }}

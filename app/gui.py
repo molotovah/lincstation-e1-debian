@@ -41,7 +41,9 @@ class Window(tk.Tk):
         self.label('Your backup and passwords are kept in:\n'+str(self.folder),'#666666',side='bottom')
     def choose(self):
         name=filedialog.askdirectory(title='Where should the backup be kept?',initialdir=str(self.folder.parent))
-        if name:self.folder=Path(name)/'LincStation-E1';self.home()
+        if not name:return
+        # Accept both the backup folder itself and the place that contains it.
+        chosen=Path(name);self.folder=chosen if (chosen/'plan.json').is_file() or chosen.name=='LincStation-E1' else chosen/'LincStation-E1';self.home()
     def before(self,task):
         self.page('Before you start','Please check these points:')
         points=['The NAS is switched on and connected to your internet box with a network cable.','This PC is plugged into the mains and connected to the same internet box.','Nobody is using the NAS. Its files will be unavailable for a while.','You can reach the power cable of the NAS.']
