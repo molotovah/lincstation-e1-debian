@@ -15,13 +15,17 @@ class Console:
         if kind=='erase':return input('Type ERASE to continue: ').strip().upper()=='ERASE'
         return input('Continue? [y/n] ').strip().lower().startswith('y')
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--cli',choices=['backup','install','restore'],help='run one task as text, without a window')
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--cli',choices=['backup','install','restore','copy'],help='run one task as text, without a window')
+    p.add_argument('--to',type=Path,help='destination of copy')
     p.add_argument('--folder',type=Path,default=Path.home()/'LincStation-E1',help='private folder for the backup and passwords');p.add_argument('--nas',help='address of the NAS');p.add_argument('--self-test',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args();os.umask(0o077)
     if a.self_test:
         # Run by GitHub on the finished program: every module and data file must be inside.
         import gui,tzlocal;engine.release_info();assert tzlocal.get_localzone_name()
         assert all((engine.NAS/n).is_file() for n in ('device.py','e1lib.py','progress.py','finish_omv.py'));engine.remote.new_key('test');gui.Window(engine,'test',a.folder).destroy();return
+    if a.cli=='copy':
+        try:print(engine.copy_backup(a.folder,a.to or p.error('copy needs --to'),Console())['text']);return
+        except RuntimeError as e:raise SystemExit('Stopped: '+str(e))
     if a.cli:
         import getpass
         address=a.nas or engine.find_nas(a.folder) or input('Address of the NAS: ').strip();password=os.environ.get('LINCOS_PASSWORD') or (getpass.getpass('Console password (empty if already saved): ') if sys.stdin.isatty() else '')

@@ -41,6 +41,16 @@ class Tasks(unittest.TestCase):
             nas.part(12).write_bytes(nas.stock[12][:-1]+b'x');before=nas.state()
             with self.assertRaisesRegex(RuntimeError,'Unsupported stock firmware'):run('install')
             self.assertEqual(before,nas.state())
+    def test_second_copy_can_restore(self):
+        with world(self.dir) as (nas,run,folder):
+            import engine,fake_nas,shutil;usb=self.dir/'usb';usb.mkdir()
+            with self.assertRaisesRegex(RuntimeError,'no complete'):engine.copy_backup(folder,usb,fake_nas.Ui())
+            run('install');self.assertIsNone(engine.last_copy(folder))
+            with self.assertRaisesRegex(RuntimeError,'outside'):engine.copy_backup(folder,folder/'backup',fake_nas.Ui())
+            for _ in range(2):engine.copy_backup(folder,usb,fake_nas.Ui())
+            copy=usb/'LincStation-E1-copy';self.assertTrue(engine.last_copy(folder));self.assertFalse(list(copy.glob('e1-images*'))+list(copy.rglob('*.partial')))
+            # The PC is lost: only the copy remains.
+            shutil.rmtree(folder);shutil.copytree(copy,folder);run('restore');self.original(nas)
     def interrupted(self,task,prepare,check):
         """Stop at every operation, with and without a power cut, then simply start the same task again."""
         with world(self.dir/'count') as (nas,run,folder):

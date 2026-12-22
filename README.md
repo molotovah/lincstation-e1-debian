@@ -21,7 +21,7 @@ A Windows program that replaces LincOS with **OpenMediaVault 8** on a LincStatio
 - a **LincStation E1**;
 - a **Windows 10 or 11** PC with **30 GB of free space** or more;
 - a **network cable** between the NAS and your internet box. Wi-Fi is not enough;
-- a **USB disk** for a second copy of the backup;
+- if possible, a **USB disk**, a **network folder** or a **cloud folder** for a second copy of the backup;
 - a copy of your important files somewhere other than the NAS.
 
 ### Check the LincOS version
@@ -78,9 +78,9 @@ You can skip this step: the installation makes a backup too. Use it to have a ba
 
    <img src="docs/images/app-4-working.png" width="480" alt="Progress bar with the time left">
 
-6. Click **Open the backup folder** and **copy the whole folder to your USB disk**.
+6. Click **Copy the backup** and choose a **USB disk**, a **network folder**, or a **cloud folder** such as OneDrive or Google Drive. The assistant checks the copy. You can also do this later, from the first page.
 
-**Without this folder you cannot go back to LincOS.** It also contains your passwords: do not share it.
+**If you lose every copy, the assistant cannot put your LincOS back.** The backup also contains your passwords: do not share it.
 
 ## Step 3: Install OpenMediaVault
 
@@ -102,7 +102,7 @@ You can skip this step: the installation makes a backup too. Use it to have a ba
 
    <img src="docs/images/omv-login.png" width="480" alt="OpenMediaVault login page">
 
-8. **Copy the whole backup folder to your USB disk.**
+8. Click **Copy the backup** if you do not have a second copy yet.
 
 The last page also shows the health of your hard disks. If it says **WARNING** for a disk, replace that disk.
 

@@ -62,6 +62,36 @@ def run(task,folder,address,password,ui):
             raise RuntimeError('This PC has no space left. Free some space, then try again.' if e.errno==28 else 'Connection or file problem: '+str(e)) from e
         except (EOFError,remote.paramiko.SSHException) as e:raise RuntimeError('The connection to the NAS was lost.') from e
         finally:e1lib.HOOK=None;job.close()
+def has_backup(folder):return (Path(folder)/'backup/emmc-full-offline.img.gz').is_file() and (Path(folder)/'plan.json').is_file()
+def last_copy(folder):
+    """Date of the last checked copy of the present backup, or None."""
+    try:
+        note=json.loads((Path(folder)/'second-copy.json').read_text(encoding='utf-8'));return note['date'] if note['backup']==sha(Path(folder)/'backup/manifest.json') else None
+    except (OSError,ValueError,KeyError):return None
+def copy_backup(folder,destination,ui):
+    """Copy what a restore needs to a USB disk, a network share or a synchronised cloud folder, then read it again.
+
+    A folder already copied there is brought up to date; nothing is deleted."""
+    folder=Path(folder).resolve();destination=Path(destination);require(has_backup(folder),'There is no complete LincOS backup in this folder yet.')
+    target=destination if destination.name.startswith('LincStation-E1') else destination/('LincStation-E1-copy');place=target.resolve()
+    require(place!=folder and folder not in place.parents and place not in folder.parents,'Choose a place outside the backup folder.')
+    if (target/'plan.json').is_file():require(json.loads((target/'plan.json').read_text(encoding='utf-8'))['emmc_cid']==json.loads((folder/'plan.json').read_text(encoding='utf-8'))['emmc_cid'],'That place already contains the backup of another NAS. Choose another one.')
+    # The Linux download, unfinished files and replaced backups are not needed to go back to LincOS.
+    skip=lambda f:f.name.startswith('e1-images-') or f.name in ('second-copy.json','operation.lock') or any(p.endswith('.partial') or '-old-' in p for p in f.relative_to(folder).parts)
+    files=[f for f in sorted(folder.rglob('*')) if f.is_file() and not skip(f)];total=sum(f.stat().st_size for f in files);done=0;hook=Reporter(ui.progress)
+    try:
+        ui.step(1,1,'Copying the backup','To: '+str(target));target.mkdir(parents=True,exist_ok=True)
+        for f in files:
+            copy=target/f.relative_to(folder);copy.parent.mkdir(parents=True,exist_ok=True);partial=copy.with_name(copy.name+'.partial');before=hashlib.sha256();after=hashlib.sha256()
+            with f.open('rb') as a,partial.open('wb') as b:
+                while data:=a.read(4<<20):b.write(data);before.update(data);done+=len(data);hook('Copying and checking',done,2*total)
+                b.flush();os.fsync(b.fileno())
+            with partial.open('rb') as b:
+                while data:=b.read(4<<20):after.update(data);done+=len(data);hook('Copying and checking',done,2*total)
+            require(before.digest()==after.digest(),'The copy is damaged: '+f.name+'. Try another disk or place.');partial.replace(copy)
+    except OSError as e:raise RuntimeError('There is not enough space there. Choose another place.' if e.errno==28 else 'Could not write to '+str(target)+': '+(e.strerror or str(e))) from e
+    save(folder/'second-copy.json',{'date':time.strftime('%Y-%m-%d'),'place':str(target),'backup':sha(folder/'backup/manifest.json')})
+    return dict(text='The copy is complete and checked:\n'+str(target)+'\n\nIt contains your passwords: keep it private. For a cloud folder, wait until your cloud program has finished sending it.')
 class Job:
     def __init__(self,folder,address,password,ui):
         self.folder,self.host,self.password,self.ui=folder,address,password,ui;self.session=None;self.mode=None;self.probe=None
@@ -309,7 +339,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
             require(self.slot=='a','LincOS is no longer complete on this NAS. Choose "Go back to LincOS".')
             self.phases([None if self.full() else copy,back])
         return self.saved()
-    def saved(self):return dict(text='LincOS is saved on this PC and runs on your NAS as before.\n\nKeep a second copy of the backup folder on a USB disk. Without it, you cannot go back to LincOS.')
+    def saved(self):return dict(text='LincOS is saved on this PC and runs on your NAS as before.\n\nWe advise a second copy of the backup, on a USB disk, a network share or in the cloud.')
     def install(self):
         mode=self.start();fresh=False
         if mode=='stock':
@@ -333,7 +363,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
         self.phases(todo);c=self.read('credentials.json');ip=self.plan['nas_ip'];text='OpenMediaVault is ready. Log in with the user and password below. They are also in LOGIN.txt, in your backup folder.'
         disks=self.session.run('for d in /dev/sd?; do [ -b $d ] && { echo "DISK $d"; smartctl -i -A $d; }; done',check=False)[1].decode(errors='replace');lines=disks_report(disks)
         if lines:text+='\n\nHealth of your disks:\n'+'\n'.join(lines)
-        text+='\n\nKeep a second copy of the backup folder on a USB disk.'
+        text+='\n\nWe advise a second copy of the backup, on a USB disk, a network share or in the cloud.'
         return dict(text=text,copy={'User':'admin','Password':c['admin']},open=('Open OpenMediaVault','http://'+ip+'/'))
     def restore(self):
         require(self.full(),'No complete LincOS backup in this folder:\n'+str(self.folder)+'\n\nUse "Change folder" on the first page to choose the folder that contains it.')

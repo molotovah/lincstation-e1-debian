@@ -37,8 +37,17 @@ class Window(tk.Tk):
         for key,title,text in TASKS:
             self.button(title,lambda k=key:self.before(k));self.label(text)
         row=tk.Frame(self.body,bg='white');row.pack(fill='x',side='bottom')
+        if self.engine.has_backup(self.folder):self.button('Copy the backup',self.copy,False,row,'left')
         self.button('Help',lambda:webbrowser.open(HELP),False,row,'left');self.button('Change folder',self.choose,False,row,'left')
         self.label('Your backup and passwords are kept in:\n'+str(self.folder),'#666666',side='bottom')
+        self.copy_note()
+    def copy_note(self):
+        """A reminder only: a second copy is never required."""
+        if self.engine.has_backup(self.folder):
+            date=self.engine.last_copy(self.folder);self.label('Second copy of the backup: '+date if date else 'No second copy of the backup yet. If this PC breaks, it is your only way to get your LincOS back.','#2e7d32' if date else '#b26a00',side='bottom')
+    def copy(self):
+        name=filedialog.askdirectory(title='Choose a USB disk, a network folder or a cloud folder (OneDrive, Google Drive...)',mustexist=True)
+        if name:self.working(lambda ui:self.engine.copy_backup(self.folder,name,ui),'Do not unplug the disk and do not switch off this PC.')
     def choose(self):
         name=filedialog.askdirectory(title='Where should the backup be kept?',initialdir=str(self.folder.parent))
         if not name:return
@@ -61,13 +70,15 @@ class Window(tk.Tk):
     def start(self,task):
         address,password=self.address.get().strip(),self.password.get().strip()
         if not address:messagebox.showinfo('Address needed','Type the address you use to open the NAS in your browser, for example 192.168.1.50.');return
+        self.working(lambda ui:self.engine.run(task,self.folder,address,password,ui),'Do not switch off the NAS or this PC.')
+    def working(self,job,warning):
         self.page('Working...');self.count=self.label('','#666666')
         self.heading=tk.Label(self.body,font=BIG,bg='white',anchor='w',justify='left',wraplength=720);self.heading.pack(fill='x',pady=(8,0))
         self.note=self.label('');self.bar=ttk.Progressbar(self.body,mode='indeterminate');self.bar.pack(fill='x',pady=(24,6));self.bar.start(12);self.detail=self.label('','#666666')
-        self.label('Do not switch off the NAS or this PC.','#b00020');self.running=True;keep_awake(True)
-        threading.Thread(target=self.work,args=(task,address,password),daemon=True).start()
-    def work(self,task,address,password):
-        try:self.events.put(('done',self.engine.run(task,self.folder,address,password,self)))
+        self.label(warning,'#b00020');self.running=True;keep_awake(True)
+        threading.Thread(target=self.work,args=(job,),daemon=True).start()
+    def work(self,job):
+        try:self.events.put(('done',job(self)))
         except Exception as e:self.events.put(('failed',str(e) or type(e).__name__))
     # ---- called by the engine, from its own thread
     def step(self,number,total,title,note):self.events.put(('step',number,total,title,note))
@@ -109,10 +120,12 @@ class Window(tk.Tk):
             row=tk.Frame(self.body,bg='white');row.pack(anchor='w',pady=(12,0));tk.Label(row,text=name+':',font=TEXT,bg='white').pack(side='left')
             field=tk.Entry(row,font=TEXT,width=32);field.insert(0,value);field.config(state='readonly');field.pack(side='left',padx=8)
         if result.get('open'):self.button(result['open'][0],lambda:webbrowser.open(result['open'][1]))
-        self.button('Open the backup folder',lambda:os.startfile(self.folder) if os.name=='nt' else webbrowser.open(self.folder.as_uri()),False);self.button('Home',self.home,False)
+        row=tk.Frame(self.body,bg='white');row.pack(anchor='w')
+        if self.engine.has_backup(self.folder):self.button('Copy the backup',self.copy,not result.get('open'),row,'left')
+        self.button('Open the backup folder',lambda:os.startfile(self.folder) if os.name=='nt' else webbrowser.open(self.folder.as_uri()),False,row,'left');self.button('Home',self.home,False,row,'left')
     def on_failed(self,text):
         self.running=False;keep_awake(False);self.page('The assistant stopped',text)
-        self.label('Leave the NAS as it is, then choose the same task again: the assistant continues where it stopped. If it stops again at the same place, use Help.')
+        self.label('Leave the NAS as it is, then choose the same task again: the assistant continues the work. If it stops again at the same place, use Help.')
         self.button('Home',self.home);self.button('Help',lambda:webbrowser.open(HELP),False)
     def leave(self):
-        if not self.running or messagebox.askyesno('Work in progress','The NAS is being changed. Closing now interrupts the work.\n\nClose anyway?',default='no',icon='warning'):self.destroy()
+        if not self.running or messagebox.askyesno('Work in progress','The assistant is still working. Closing now interrupts it.\n\nClose anyway?',default='no',icon='warning'):self.destroy()
