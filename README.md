@@ -8,7 +8,7 @@ A Windows program that replaces LincOS with **OpenMediaVault 8** on a LincStatio
 | --- | --- | --- |
 | Get ready (always first) | [Step 1](#step-1-get-ready) | 10 min |
 | Save LincOS on my PC | [Step 2](#step-2-back-up-lincos) | about 45 min |
-| Install OpenMediaVault | [Step 3](#step-3-install-openmediavault) | about 45 min after the backup |
+| Install OpenMediaVault | [Step 3](#step-3-install-openmediavault) | about 30 min after the backup |
 | Go back to LincOS | [Step 4](#step-4-go-back-to-lincos) | about 40 min |
 | Fix a problem | [Problems](#problems) | |
 
@@ -49,7 +49,7 @@ The assistant needs this password to talk to the NAS.
 
    <img src="docs/images/ssh-3-console-page.png" width="260" alt="The Service Status switch">
 
-4. **Write the password down now.** LincOS shows it only once. If you lose it, click **Reset** to get a new one.
+4. **Write the password down now.** LincOS shows it only once. If you do not see it, or if you lose it, click **Reset** to get a new one.
 
 This password gives full control of the NAS. Do not share it.
 
@@ -80,7 +80,7 @@ You can skip this step: the installation makes a backup too. Use it to have a ba
 
 6. Click **Copy the backup** and choose a **USB disk**, a **network folder**, or a **cloud folder** such as OneDrive or Google Drive. The assistant checks the copy. You can also do this later, from the first page.
 
-**If you lose every copy, the assistant cannot put your LincOS back.** The backup also contains your passwords: do not share it.
+**If you lose every copy, the assistant cannot put your LincOS back.** Keep two copies in two different places. The backup also contains your passwords: do not share it.
 
 ## Step 3: Install OpenMediaVault
 
@@ -106,7 +106,9 @@ You can skip this step: the installation makes a backup too. Use it to have a ba
 
 The last page also shows the health of your hard disks. If it says **WARNING** for a disk, replace that disk.
 
-Your NAS is ready, but empty: create your shared folders and users in OpenMediaVault. Its [official guide](https://docs.openmediavault.org/en/stable/) explains how. Also ask your internet box to always give the NAS the same address ("DHCP reservation" or "static lease").
+Your NAS is ready, but empty: create your shared folders and users in OpenMediaVault. Its [official guide](https://docs.openmediavault.org/en/stable/) explains how. Also set your internet box to always give the NAS the same address ("DHCP reservation" or "static lease").
+
+Install updates from the **Update Management** page of OpenMediaVault. They do not change the Linux kernel, the heart of the system: it stays at the version tested on the E1, so it gets no security fixes. Do not open the NAS to the internet.
 
 ## Step 4: Go back to LincOS
 
@@ -134,7 +136,7 @@ Your NAS is ready, but empty: create your shared folders and users in OpenMediaV
 ## Good to know
 
 - **How it stays safe.** The assistant starts a small recovery system in the memory of the NAS, copies the whole internal memory to your PC, and checks the copy. It recognises your NAS and your LincOS version before each change. It never writes to the bootloader, the partition table or your hard disks.
-- **What is not guaranteed.** The restore worked on the test NAS, but the assistant does not rehearse it on yours before installing. See [what was tested](docs/VALIDATION.md).
+- **What is not guaranteed.** The backup, the installation and the restore all worked on the test NAS, but the assistant does not rehearse it on yours before installing. See [what was tested](docs/VALIDATION.md).
 - **Mac and Linux.** There is no ready-made program. With Python 3.13: `pip install -r app/requirements.txt`, then `python app/main.py --cli backup`, `install` or `restore`.
 - **Where the program comes from.** GitHub builds it from the source code on this page. `SHA256SUMS.txt`, next to each download, lets you check the files.
 - **Developers.** See [AGENTS.md](AGENTS.md).

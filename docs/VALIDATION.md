@@ -5,11 +5,25 @@ Two LincStation E1 units were used: the original author's (October 2026) and a s
 ## The assistant
 
 - **Simulated NAS:** backup, installation and restore pass. Each task was also stopped at every operation, with and without a power cut, then started again: each one finished correctly.
-- **Real NAS:** not yet run from start to end.
+- **Real NAS:** the three tasks passed one after the other on 2026-12-22, on the second E1, with v1.0.0-beta.1. They ran from the command line on a Linux PC, without a power cycle:
+
+| Task | Result | Time |
+| --- | --- | ---: |
+| `restore`, from installed OpenMediaVault | LincOS booted with its original boot images and slot fields | 36 min |
+| `backup`, into an empty folder | Copy checked; LincOS booted again | 37 min |
+| `install`, with that backup | OMV 8.9.4-1, login verified | 25 min |
+
+- **Copy of the backup:** the Windows program of v1.0.0-beta.2, run with `--cli copy`, copied 6.4 GB to a network folder and checked it in 2 minutes.
+- **The window of the Windows program** has not driven a real NAS yet.
+
+## LincOS without the full backup
+
+Tried once on the second E1, on 2026-12-22, with a development version. The assistant does not offer it yet. The stock boot B image was written back, and the `metadata` and `userdata` partitions were filled with zeros. LincOS itself is in the `super` partition, which this project never writes. It started as a new device on v2.00.10-1.20261211: creating an account, logging in and switching on the Console all worked. Settings, apps and files from before are lost this way, and the stock boot B image is still needed.
 
 ## Not tested
 
 - Interrupting a task on a real NAS.
+- A newer Linux kernel than 6.12.113.
 - Repair through Rockchip maskrom mode, if both boot slots are lost.
 - Other LincOS versions, other E1 board revisions, NVMe disks.
 - Joining a Wi-Fi network, Bluetooth pairing.
