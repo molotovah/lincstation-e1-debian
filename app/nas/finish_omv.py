@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs on the new Debian system: install OpenMediaVault and create the console user."""
-import json,os,pwd,shutil,subprocess,sys
+import json,os,shutil,subprocess,sys
 from pathlib import Path
 from e1lib import require,run
 
@@ -16,6 +16,7 @@ def watch_disks(call):
     if not settings['enable']:call('Smart','setSettings',dict(settings,enable=True,powermode='standby'))
     call('Config','applyChanges',dict(modules=['smartmontools'],force=True));return added
 def main():
+    import pwd # exists on Linux only; the tests also load this file on Windows
     require(os.geteuid()==0,'Root required');plan=json.loads(Path('/etc/lincstation-install.json').read_text());creds=json.load(sys.stdin)
     require(run('findmnt','-n','-o','UUID','/')==plan['root_uuid'],'Wrong root filesystem')
     require(Path('/sys/block/mmcblk0/device/cid').read_text().strip()==plan['emmc_cid'],'Wrong eMMC')
