@@ -45,7 +45,9 @@ class Session:
         require(code!=-1,'The connection to the NAS was lost.')
         require(not check or code==0,(text.splitlines() or ['The NAS reported an error.'])[-1])
         return code,b''.join(chunks),text
-    def put(self,data,dest):self.run('cat > '+shlex.quote(dest),feed=data)
+    def put(self,data,dest):
+        # Small pieces: paramiko copies everything that is left again for each packet.
+        self.run('cat > '+shlex.quote(dest),feed=(data[i:i+262144] for i in range(0,len(data),262144)))
 def setup_script(run_id,public):
     directory='/root/e1-migrate-'+run_id
     return f'''#!/bin/sh
