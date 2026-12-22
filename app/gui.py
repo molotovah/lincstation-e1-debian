@@ -44,7 +44,7 @@ class Window(tk.Tk):
     def copy_note(self):
         """A reminder only: a second copy is never required."""
         if self.engine.has_backup(self.folder):
-            date=self.engine.last_copy(self.folder);self.label('Second copy of the backup: '+date if date else 'No second copy of the backup yet. If this PC breaks, it is your only way to get your LincOS back.','#2e7d32' if date else '#b26a00',side='bottom')
+            date=self.engine.last_copy(self.folder);self.label('Second copy of the backup: '+date if date else 'No second copy yet. If this PC breaks, you lose your LincOS backup.','#2e7d32' if date else '#b26a00',side='bottom')
     def copy(self):
         name=filedialog.askdirectory(title='Choose a USB disk, a network folder or a cloud folder (OneDrive, Google Drive...)',mustexist=True)
         if name:self.working(lambda ui:self.engine.copy_backup(self.folder,name,ui),'Do not unplug the disk and do not switch off this PC.')
