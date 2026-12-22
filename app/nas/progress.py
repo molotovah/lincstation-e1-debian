@@ -18,13 +18,15 @@ class Progress:
         line=f'{self.label}: {self.done*100//max(self.total,1)}%  ({size(self.done)} of {size(self.total)})'
         return line+(f'  -  {duration((self.total-self.done)/rate)} left' if rate>0 and self.done<self.total else '')
 class Reporter:
-    """Hook for e1lib.HOOK: show(fraction, text), at most four times per second."""
-    def __init__(self,show,clock=time.time):self.show,self.clock=show,clock;self.bar=None;self.last=0
+    """Hook for e1lib.HOOK: show(fraction, text), at most four times per second. measure also receives the exact byte counts."""
+    def __init__(self,show,clock=time.time,measure=None):self.show,self.clock,self.measure=show,clock,measure;self.bar=None;self.last=0
     def __call__(self,label,done,total):
         if total<SHOW_FROM:return
         if self.bar is None or self.bar.label!=label or done<self.bar.done:self.bar=Progress(label,total,self.clock);self.last=0
         self.bar.update(done);now=self.clock()
-        if done>=total or now-self.last>=.25:self.last=now;self.show(done/total,self.bar.text())
+        if done>=total or now-self.last>=.25:
+            self.last=now;self.show(done/total,self.bar.text())
+            if self.measure:self.measure(label,done,total)
 def nas_hook():
     """Runs on the NAS: send at most one progress line per second to the helper."""
     last=[0.0]

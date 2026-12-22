@@ -2,13 +2,15 @@
 import os,queue,threading,tkinter as tk,webbrowser
 from pathlib import Path
 from tkinter import filedialog,messagebox,ttk
+from progress import duration
+from tracker import Tracker,clock_text
 HELP='https://github.com/molotovah/lincstation-e1-debian#readme'
 TASKS=[
 ('backup','Back up LincOS','Makes a copy of the NAS system on this PC. Nothing is erased. About 45 minutes.'),
 ('install','Install OpenMediaVault','Makes a backup first if there is none, then replaces LincOS. About 1 h 15.'),
 ('restore','Go back to LincOS','Puts LincOS back from your backup. OpenMediaVault is erased. About 40 minutes.'),
 ]
-BIG=('Segoe UI',20,'bold');TEXT=('Segoe UI',12);BUTTON=('Segoe UI',13,'bold')
+BIG=('Segoe UI',20,'bold');TEXT=('Segoe UI',12);BUTTON=('Segoe UI',13,'bold');HEAD=('Segoe UI',16,'bold');SMALL=('Segoe UI',10)
 def keep_awake(on):
     """Stop Windows from sleeping during long copies."""
     if os.name=='nt':
@@ -17,7 +19,7 @@ def keep_awake(on):
 class Window(tk.Tk):
     def __init__(self,engine,version,folder):
         super().__init__();self.engine,self.version,self.folder=engine,version,Path(folder);self.events=queue.Queue();self.running=False;self.log=[]
-        self.title('LincStation E1 Assistant '+version);self.geometry('820x660');self.minsize(720,600);self.configure(bg='white')
+        self.title('LincStation E1 Assistant '+version);self.geometry('920x720');self.minsize(860,700);self.configure(bg='white')
         ttk.Style(self).configure('TProgressbar',thickness=26)
         self.protocol('WM_DELETE_WINDOW',self.leave);self.home();self.after(100,self.pump)
     # ---- building blocks
@@ -72,17 +74,65 @@ class Window(tk.Tk):
         if not address:messagebox.showinfo('Address needed','Type the address you use to open the NAS in your browser, for example 192.168.1.50.');return
         self.working(lambda ui:self.engine.run(task,self.folder,address,password,ui),'Do not switch off the NAS or this PC.')
     def working(self,job,warning):
-        self.page('Working...');self.count=self.label('','#666666')
-        self.heading=tk.Label(self.body,font=BIG,bg='white',anchor='w',justify='left',wraplength=720);self.heading.pack(fill='x',pady=(8,0))
-        self.note=self.label('');self.bar=ttk.Progressbar(self.body,mode='indeterminate');self.bar.pack(fill='x',pady=(24,6));self.bar.start(12);self.detail=self.label('','#666666')
-        self.label(warning,'#b00020');self.running=True;keep_awake(True)
+        self.page('Working...');self.track=Tracker();self.shown=None
+        self.label(warning,'#b00020',side='bottom')
+        total=tk.Frame(self.body,bg='white');total.pack(side='bottom',fill='x',pady=(14,0))
+        self.overall_text=tk.Label(total,font=BUTTON,bg='white',anchor='w');self.overall_text.pack(fill='x')
+        self.overall=ttk.Progressbar(total,maximum=1000);self.overall.pack(fill='x',pady=(4,4))
+        self.times=tk.Label(total,font=TEXT,bg='white',fg='#333333',anchor='w');self.times.pack(fill='x')
+        area=tk.Frame(self.body,bg='white');area.pack(fill='both',expand=True,pady=(12,0))
+        self.steps=tk.Frame(area,bg='white',width=290);self.steps.pack(side='left',fill='y',padx=(0,24));self.steps.pack_propagate(False)
+        right=tk.Frame(area,bg='white');right.pack(side='left',fill='both',expand=True)
+        def line(font=TEXT,color='#333333'):
+            w=tk.Label(right,font=font,bg='white',fg=color,anchor='w',justify='left',wraplength=480);w.pack(fill='x',pady=(0,6));return w
+        self.count=line(color='#666666');self.heading=line(HEAD);self.note=line()
+        self.bar=ttk.Progressbar(right,mode='indeterminate');self.bar.pack(fill='x',pady=(8,6));self.bar.start(12);self.detail=line(color='#666666')
+        self.graph=tk.Canvas(right,height=130,bg='white',highlightthickness=0);self.graph.pack(fill='x',pady=(4,0))
+        self.running=True;keep_awake(True);self.refresh()
         threading.Thread(target=self.work,args=(job,),daemon=True).start()
+    def refresh(self):
+        """Twice per second: times, speeds, list of steps and graph."""
+        if not self.running or not self.overall.winfo_exists():return
+        t=self.track;share=t.overall();self.overall.config(value=int(share*1000) if t.known() else 0);self.overall_text.config(text='Whole task: '+(f'{int(share*100)}%' if t.known() else 'starting'))
+        text='Time spent: '+clock_text(t.elapsed())
+        if t.known():text+='      Time left: '+duration(t.left())+' (estimate)'
+        self.times.config(text=text);self.draw_steps();self.draw_graph();self.timer=self.after(500,self.refresh)
+    def draw_steps(self):
+        t=self.track;state=(tuple(t.titles),t.current)
+        if state!=self.shown:
+            self.shown=state;self.lines=[]
+            for w in self.steps.winfo_children():w.destroy()
+            for i,title in enumerate(t.titles):
+                color,font=('#2e7d32',TEXT) if i<t.current else ('#1565c0',BUTTON) if i==t.current else ('#767676',TEXT)
+                row=tk.Frame(self.steps,bg='white');row.pack(fill='x',pady=(0,8));tk.Label(row,text='\u2713' if i<t.current else '\u25b6' if i==t.current else '\u25cb',font=font,bg='white',fg=color,width=2).pack(side='left',anchor='n')
+                box=tk.Frame(row,bg='white');box.pack(side='left',fill='x');tk.Label(box,text=title,font=font,bg='white',fg=color,anchor='w',justify='left',wraplength=250).pack(fill='x')
+                w=tk.Label(box,font=SMALL,bg='white',fg='#666666',anchor='w');w.pack(fill='x');self.lines.append(w)
+        for i,w in enumerate(self.lines):
+            w.config(text='Done in '+clock_text(t.lengths[i]) if i<t.current and i<len(t.lengths) else 'In progress: '+clock_text(t.step_elapsed()) if i==t.current else 'Usually '+duration(t.usual(i)))
+    def draw_graph(self):
+        t,c=self.track,self.graph;c.delete('all')
+        if len(t.speeds)<2:return
+        w,h=max(c.winfo_width(),200),130;top,bottom=24,h-20;points=t.speeds;last=points[-1][0]
+        # At most one value per two pixels: the average of the values that fall there.
+        n=max(w//2,1);cells={}
+        for at,speed in points:cells.setdefault(min(int(at/last*n),n-1),[]).append(speed)
+        values=[(k*w/n,sum(v)/len(v)) for k,v in sorted(cells.items())];peak=max(v for _,v in values) or 1
+        y=lambda v:bottom-(bottom-top)*v/peak
+        line=[p for x,v in values for p in (x,y(v))]
+        if len(values)<2:return
+        c.create_polygon(line[0],bottom,*line,line[-2],bottom,fill='#d6e6f8',outline='');c.create_line(*line,fill='#1565c0',width=2);c.create_line(0,bottom,w,bottom,fill='#bbbbbb')
+        average=t.average();c.create_line(0,y(min(average,peak)),w,y(min(average,peak)),fill='#b26a00',dash=(4,3))
+        mb=lambda v:f'{v/1e6:.1f} MB/s'
+        c.create_text(0,8,anchor='w',font=SMALL,fill='#1565c0',text='Speed now: '+mb(t.speed(5)));c.create_text(w/2,8,anchor='center',font=SMALL,fill='#b26a00',text='Average: '+mb(average));c.create_text(w,8,anchor='e',font=SMALL,fill='#666666',text='Highest: '+mb(peak))
+        c.create_text(0,h-8,anchor='w',font=SMALL,fill='#666666',text='0:00');c.create_text(w,h-8,anchor='e',font=SMALL,fill='#666666',text=clock_text(last))
     def work(self,job):
         try:self.events.put(('done',job(self)))
         except Exception as e:self.events.put(('failed',str(e) or type(e).__name__))
     # ---- called by the engine, from its own thread
     def step(self,number,total,title,note):self.events.put(('step',number,total,title,note))
     def progress(self,fraction,text):self.events.put(('progress',fraction,text))
+    def plan(self,titles):self.events.put(('plan',titles))
+    def measure(self,label,done,total):self.events.put(('measure',label,done,total))
     def say(self,text):self.events.put(('say',text))
     def ask(self,kind,title,text):
         """kind 'erase' needs the word ERASE; 'retry' and 'yesno' are simple questions."""
@@ -96,7 +146,10 @@ class Window(tk.Tk):
         if self.found.winfo_exists():
             if address and not self.address.get():self.address.insert(0,address)
             self.found.config(text='The assistant found your NAS.' if address else 'NAS not found automatically. Type the address you use in your browser, without "http://" and without ":50080".')
+    def on_plan(self,titles):self.track.plan(titles)
+    def on_measure(self,label,done,total):self.track.transfer(label,done,total)
     def on_step(self,number,total,title,note):
+        self.track.step(number,total,title)
         self.count.config(text=f'Step {number} of {total}');self.heading.config(text=title);self.note.config(text=note);self.detail.config(text='')
         self.bar.config(mode='indeterminate');self.bar.start(12)
     def on_progress(self,fraction,text):
@@ -115,7 +168,7 @@ class Window(tk.Tk):
         go=self.button('Continue',lambda:close(True),True,row,'left');go.config(state='disabled');self.button('Cancel',lambda:close(False),False,row,'left')
         entry.bind('<KeyRelease>',lambda _:go.config(state='normal' if entry.get().strip().upper()=='ERASE' else 'disabled'));top.protocol('WM_DELETE_WINDOW',lambda:close(False))
     def on_done(self,result):
-        self.running=False;keep_awake(False);self.page('Finished',result['text'])
+        self.running=False;keep_awake(False);self.page('Finished',result['text']);self.label('Total time: '+clock_text(self.track.elapsed()),'#666666')
         for name,value in result.get('copy',{}).items():
             row=tk.Frame(self.body,bg='white');row.pack(anchor='w',pady=(12,0));tk.Label(row,text=name+':',font=TEXT,bg='white').pack(side='left')
             field=tk.Entry(row,font=TEXT,width=32);field.insert(0,value);field.config(state='readonly');field.pack(side='left',padx=8)

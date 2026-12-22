@@ -56,7 +56,7 @@ def run(task,folder,address,password,ui):
         try:lock.bind(('127.0.0.1',47653))
         except OSError:raise RuntimeError('The assistant is already running in another window.')
         folder=Path(folder);folder.mkdir(parents=True,exist_ok=True);job=Job(folder,address,password,ui)
-        e1lib.HOOK=Reporter(ui.progress)
+        e1lib.HOOK=Reporter(ui.progress,measure=getattr(ui,'measure',None))
         try:return getattr(job,task)()
         except OSError as e:
             raise RuntimeError('This PC has no space left. Free some space, then try again.' if e.errno==28 else 'Connection or file problem: '+str(e)) from e
@@ -78,7 +78,7 @@ def copy_backup(folder,destination,ui):
     if (target/'plan.json').is_file():require(json.loads((target/'plan.json').read_text(encoding='utf-8'))['emmc_cid']==json.loads((folder/'plan.json').read_text(encoding='utf-8'))['emmc_cid'],'That place already contains the backup of another NAS. Choose another one.')
     # The Linux download, unfinished files and replaced backups are not needed to go back to LincOS.
     skip=lambda f:f.name.startswith('e1-images-') or f.name in ('second-copy.json','operation.lock') or any(p.endswith('.partial') or '-old-' in p for p in f.relative_to(folder).parts)
-    files=[f for f in sorted(folder.rglob('*')) if f.is_file() and not skip(f)];total=sum(f.stat().st_size for f in files);done=0;hook=Reporter(ui.progress)
+    files=[f for f in sorted(folder.rglob('*')) if f.is_file() and not skip(f)];total=sum(f.stat().st_size for f in files);done=0;hook=Reporter(ui.progress,measure=getattr(ui,'measure',None))
     try:
         ui.step(1,1,'Copying the backup','To: '+str(target));target.mkdir(parents=True,exist_ok=True)
         for f in files:
@@ -180,6 +180,7 @@ class Job:
     # ---- running the phases
     def phases(self,items):
         items=[i for i in items if i]
+        if hasattr(self.ui,'plan'):self.ui.plan([i[0] for i in items])
         for number,(title,note,action) in enumerate(items,1):self.ui.step(number,len(items),title,note);action()
     def set_aside(self,*names):
         stamp=time.strftime('%Y%m%d-%H%M%S')

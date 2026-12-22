@@ -17,7 +17,15 @@ def shot(name,target=None):
     for child in w.body.winfo_children():
         if child.winfo_y()+child.winfo_height()>w.body.winfo_height():raise SystemExit(name+': the page does not fit in the window')
 shot('app-1-home');w.before('install');shot('app-2-checklist');w.connect('install');w.password.insert(0,'xxxxxxxxxxxx');shot('app-3-connect');w.start('install')
-w.step(4,7,'Copying LincOS to this PC','This is the longest part: about 30 minutes. You can leave the PC, but do not switch it off.');w.progress(.42,'Copying: 42%  (26.3 GB of 62.5 GB)  -  about 14 min left');shot('app-4-working')
+# An invented task, 21 minutes old: the clock of the tracker is moved by hand.
+import math
+now=[0.0];w.track=t=gui.Tracker(lambda:now[0])
+w.on_plan(['Reading LincOS','Preparing Linux','Starting the recovery system','Copying LincOS to this PC','Preparing the safety net','Writing Linux to the NAS','Installing OpenMediaVault'])
+for number,(title,seconds) in enumerate((('Reading LincOS',41),('Preparing Linux',95),('Starting the recovery system',148)),1):w.on_step(number,7,title,'');now[0]+=seconds
+w.on_step(4,7,'Copying LincOS to this PC','This is the longest part: about 30 minutes. You can leave the PC, but do not switch it off.');done=0
+for second in range(960):
+    now[0]+=1;done+=int(27e6+9e6*math.sin(second/70)+3e6*math.sin(second/9)+(26e6 if 300<second<420 else 0));w.on_measure('Copying',done,62537072640)
+w.on_progress(done/62537072640,f'Copying: {done*100//62537072640}%  ({done/1e9:.1f} GB of 62.5 GB)');shot('app-4-working')
 import queue
 w.on_ask('erase','Replace LincOS?',"The assistant replaces LincOS with OpenMediaVault.\n\nThis erases LincOS, its settings, its apps, and files kept in the internal memory of the NAS. The assistant does not write to your hard disks, but OpenMediaVault may not be able to read them. Copy important files elsewhere first.\n\nA checked copy of LincOS on this PC lets you go back. Restoring worked on the test NAS, but it is not rehearsed on yours.",queue.Queue())
 top=[c for c in w.winfo_children() if c.winfo_class()=='Toplevel'][0];top.geometry('+100+80');top.attributes('-topmost',True);shot('app-5-erase',top);top.destroy()

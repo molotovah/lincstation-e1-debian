@@ -3,7 +3,7 @@ import gzip,hashlib,io,json,os,stat,struct,subprocess,sys,tarfile,tempfile,unitt
 from pathlib import Path
 from unittest.mock import patch
 APP=Path(__file__).resolve().parents[1]/'app';sys.path[:0]=[str(APP),str(APP/'nas')]
-import bootimg,e1lib as lib,personalise,progress,remote
+import bootimg,e1lib as lib,personalise,progress,remote,tracker
 def cpio_entries(data):
     i=0;entries={}
     while True:
@@ -14,6 +14,16 @@ class Formats(unittest.TestCase):
     def setUp(self):t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup);self.dir=Path(t.name)
     def sector(self):
         b=bytearray(512);b[:5]=b'\0AB0\x01';b[12:16]=bytes([15,0,1,0]);b[28:32]=struct.pack('>I',zlib.crc32(b[:28]));b[32:]=os.urandom(480);return bytes(b)
+    def test_tracker(self):
+        now=[0.0];t=tracker.Tracker(lambda:now[0]);t.plan(['Reading LincOS','Copying LincOS to this PC','Starting LincOS again']);t.step(1,3,'Reading LincOS');now[0]=60
+        t.step(2,3,'Copying LincOS to this PC');self.assertEqual(t.lengths,[60]);self.assertEqual(t.left(),32*60);shares=[]
+        for second in range(1,1001):
+            now[0]+=1;t.transfer('Copying',second*20*10**6,60*10**9);shares.append(t.overall())
+        self.assertAlmostEqual(t.speed(5),20e6);self.assertAlmostEqual(t.average(),20e6);self.assertEqual(shares,sorted(shares))
+        self.assertAlmostEqual(t.left(),(60e9-20e9)/20e6+180);self.assertAlmostEqual(t.elapsed(),1060);self.assertAlmostEqual(t.step_elapsed(),1000)
+        t.transfer('Checking the copy',0,60*10**9);self.assertEqual((t.speeds,t.average()),([],0));self.assertGreaterEqual(t.overall(),shares[-1])
+        t.step(3,3,'Starting LincOS again');now[0]+=9999;self.assertEqual(t.left(),0);self.assertLess(t.overall(),1)
+        self.assertEqual([tracker.clock_text(n) for n in (5,65,3725)],['0:05','1:05','1:02:05'])
     def test_slot_change_keeps_the_rest(self):
         old=self.sector();new=lib.update_ab(old,[15,2,0,0],[14,0,1,0]);self.assertEqual(new[32:],old[32:]);self.assertEqual(lib.read_ab(new),([15,2,0,0],[14,0,1,0]))
     def test_bad_crc_refused(self):
