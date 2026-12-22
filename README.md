@@ -61,6 +61,8 @@ This password gives full control of the NAS. Do not share it.
 
 You now see three buttons. Each one starts with a short list of things to check.
 
+<img src="docs/images/app-1-home.png" width="480" alt="The three buttons of the assistant">
+
 ## Step 2: Back up LincOS
 
 You can skip this step: the installation makes a backup too. Use it to have a backup without installing anything.
@@ -69,7 +71,13 @@ You can skip this step: the installation makes a backup too. Use it to have a ba
 2. Check the list, then click **Everything is ready**.
 3. The assistant looks for your NAS. If it does not find it, type the address you use in your browser, for example `192.168.1.50`.
 4. Type the Console password, then click **Start**.
+
+   <img src="docs/images/app-3-connect.png" width="480" alt="Page with the NAS address and the Console password">
+
 5. Wait. The NAS restarts twice by itself. LincOS works as before at the end.
+
+   <img src="docs/images/app-4-working.png" width="480" alt="Progress bar with the time left">
+
 6. Click **Open the backup folder** and **copy the whole folder to your USB disk**.
 
 **Without this folder you cannot go back to LincOS.** It also contains your passwords: do not share it.
@@ -82,8 +90,14 @@ You can skip this step: the installation makes a backup too. Use it to have a ba
 2. Check the list, then click **Everything is ready**.
 3. Check the address, type the Console password, then click **Start**.
 4. Read the warning. Type `ERASE` to agree, then click **Continue**.
+
+   <img src="docs/images/app-5-erase.png" width="360" alt="Warning with the box to type ERASE">
+
 5. Wait. The assistant makes the backup if there is none, then installs everything. Leave the PC and the NAS on.
 6. The last page shows your **user name** and **password**. They are also in `LOGIN.txt`, in the backup folder.
+
+   <img src="docs/images/app-6-finished.png" width="480" alt="Last page with the user name and password">
+
 7. Click **Open OpenMediaVault** and log in.
 
    <img src="docs/images/omv-login.png" width="480" alt="OpenMediaVault login page">

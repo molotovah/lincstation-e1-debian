@@ -76,4 +76,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd files; sha256sum * > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --prerelease --title "LincStation E1 Assistant $GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --prerelease --title "LincStation E1 Assistant $GITHUB_REF_NAME" --notes "Download **LincStation-E1-Assistant.exe** only: it fetches the other files when it needs them. Then follow the [guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md). A pre-release has not been tested on a real NAS from start to end yet."
