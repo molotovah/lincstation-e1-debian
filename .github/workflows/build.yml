@@ -86,9 +86,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: {path: files, pattern: '[ai][pm]*', merge-multiple: true}
-      - name: Publish as a pre-release, until it is tested on a real NAS
+      - name: Publish; a tag with a suffix such as v1.1.0-beta.1 is a pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd files; sha256sum * > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --prerelease --title "LincStation E1 Assistant $GITHUB_REF_NAME" --notes "Windows: download **LincStation-E1-Assistant.exe** only. Linux: **LincStation-E1-Assistant-Linux.tar.gz** only. The assistant fetches the other files when it needs them. Then follow the [guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md). A pre-release has not been tested on a real NAS from start to end yet."
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" $(case "$GITHUB_REF_NAME" in *-*) echo --prerelease;; *) echo --latest;; esac) --title "LincStation E1 Assistant $GITHUB_REF_NAME" --notes "Windows: download **LincStation-E1-Assistant.exe** only. Linux: **LincStation-E1-Assistant-Linux.tar.gz** only. The assistant fetches the other files when it needs them. Then follow the [guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md). See [what was tested](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/VALIDATION.md) on real devices."

@@ -15,7 +15,8 @@ Two LincStation E1 units were used: the original author's (October 2026) and a s
 
 - **Copy of the backup:** the Windows program of v1.0.0-beta.2, run with `--cli copy`, copied 6.4 GB to a network folder and checked it in 2 minutes.
 - **Window of the Windows program:** on the same day and NAS, `Back up LincOS` with v1.0.0-beta.4 (28 min), then `Install OpenMediaVault` with v1.0.0-beta.5 and an existing backup (18 min). Both passed.
-- **Since then** the window was drawn again with Qt. It is tested with an invented engine on Windows and Linux, and has not driven a real NAS yet. The Linux program has not been tried on a desktop PC yet.
+- **Since then** the window was drawn again with Qt. On Linux, a test uses it with real mouse clicks: backup, installation and restore all pass with the real engine and the simulated NAS. On Windows, v1.0.0-beta.7 found the real NAS, but no task was started: **the new window has not run a task on a real NAS yet**. The Linux program has not been tried on a desktop PC yet.
+- **Disk monitoring** was applied to the installed OpenMediaVault on the real NAS, twice in a row: both disks are watched, with one weekly test each. It has not run as part of a full installation yet.
 
 ## LincOS without the full backup
 
