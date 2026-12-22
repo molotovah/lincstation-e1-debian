@@ -304,7 +304,7 @@ r=json.load(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1/rpc.
 if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':raise RuntimeError('OpenMediaVault refused its new password')
 """
         self.session.run('python3 -c '+shlex.quote(check),feed=secret);c=self.read('credentials.json')
-        self.private('LOGIN.txt',f"OpenMediaVault on your LincStation E1\n\nAddress:  http://{plan['nas_ip']}/\nUser:     admin\nPassword: {c['admin']}\n\nConsole and SSH user: {plan['user']}\nPassword: {c['console']}\nSSH key:  {self.folder/'owner-key'}\n")
+        self.private('LOGIN.txt',f"OpenMediaVault on your LincStation E1\n\nAddress:  http://{plan['nas_ip']}/\nOr:       http://lincstation.local/ (easier, works on most PCs)\nUser:     admin\nPassword: {c['admin']}\n\nConsole and SSH user: {plan['user']}\nPassword: {c['console']}\nSSH key:  {self.folder/'owner-key'}\n")
     def select_recovery(self):self.session.run('lincstation-update-kernel --recovery');self.restart('recovery','b')
     def recovery_in_a(self):self.verify_critical();verify_full(self.full());self.send_image();self.write('recovery-a');self.restart('recovery','a')
     def check_backup(self):
@@ -361,11 +361,11 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
             # Without a full copy, only an untouched LincOS may be copied: copy_all checks that.
             todo=[copy,second]+last
         else:require(self.full(),'No backup of LincOS in this folder. Choose the folder used the first time.');todo=last
-        self.phases(todo);c=self.read('credentials.json');ip=self.plan['nas_ip'];text='OpenMediaVault is ready. Log in with the user and password below. They are also in LOGIN.txt, in your backup folder.'
+        self.phases(todo);c=self.read('credentials.json');ip=self.plan['nas_ip'];text='OpenMediaVault is ready. Log in with the user and password below. They are also in LOGIN.txt, in your backup folder.\n\nEasy address: http://lincstation.local/'
         disks=self.session.run('for d in /dev/sd?; do [ -b $d ] && { echo "DISK $d"; smartctl -i -A $d; }; done',check=False)[1].decode(errors='replace');lines=disks_report(disks)
         if lines:text+='\n\nHealth of your disks:\n'+'\n'.join(lines)
         text+='\n\nWe advise a second copy of the backup, on a USB disk, a network share or in the cloud.'
-        return dict(text=text,copy={'User':'admin','Password':c['admin']},open=('Open OpenMediaVault','http://'+ip+'/'))
+        text+='\n\nOpenMediaVault now watches the health of your disks and installs security updates by itself.' if lines else '';return dict(text=text,copy={'User':'admin','Password':c['admin']},open=('Open OpenMediaVault','http://'+ip+'/'))
     def restore(self):
         require(self.full(),'No complete LincOS backup in this folder:\n'+str(self.folder)+'\n\nUse "Change folder" on the first page to choose the folder that contains it.')
         mode=self.start();back=('Starting LincOS','The NAS restarts and gets its original settings back.',self.start_lincos)

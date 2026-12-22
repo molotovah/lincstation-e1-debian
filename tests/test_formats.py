@@ -14,6 +14,12 @@ class Formats(unittest.TestCase):
     def setUp(self):t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup);self.dir=Path(t.name)
     def sector(self):
         b=bytearray(512);b[:5]=b'\0AB0\x01';b[12:16]=bytes([15,0,1,0]);b[28:32]=struct.pack('>I',zlib.crc32(b[:28]));b[32:]=os.urandom(480);return bytes(b)
+    def test_watch_disks(self):
+        import finish_omv
+        calls=[];state=dict(getList=dict(data=[dict(uuid='u',devicefile='/dev/disk/by-id/a',canonicaldevicefile='/dev/sda',monitor=False),dict(uuid='v',devicefile='/dev/disk/by-id/b',canonicaldevicefile='/dev/sdb',monitor=True)]),getScheduleList=dict(data=[dict(devicefile='/dev/sdb')]),getSettings=dict(enable=False,interval=1800,powermode='never',tempdiff=0,tempmax=0))
+        def call(service,method,params):calls.append((method,params));return state.get(method)
+        self.assertEqual(finish_omv.watch_disks(call),1);written={m:p for m,p in calls if m.startswith(('set','apply'))}
+        self.assertEqual((written['setDeviceSettings']['devicefile'],written['setScheduledTest']['devicefile'],written['setSettings']['enable'],written['applyChanges']['modules']),('/dev/disk/by-id/a','/dev/disk/by-id/a',True,['smartmontools']))
     def test_tracker(self):
         now=[0.0];t=tracker.Tracker(lambda:now[0]);t.plan(['Reading LincOS','Copying LincOS to this PC','Starting LincOS again']);t.step(1,3,'Reading LincOS');now[0]=60
         t.step(2,3,'Copying LincOS to this PC');self.assertEqual(t.lengths,[60]);self.assertEqual(t.left(),32*60);shares=[]

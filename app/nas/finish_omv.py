@@ -4,6 +4,17 @@ import json,os,pwd,shutil,subprocess,sys
 from pathlib import Path
 from e1lib import require,run
 
+NEW='fa4b1c66-ef79-11e5-87a0-0002b3a176b4' # OpenMediaVault's mark for "a new object"
+def watch_disks(call):
+    """Check the health of every disk all the time, and run a short self-test each Sunday night. Returns the number of disks added."""
+    disks=call('Smart','getList',dict(start=0,limit=None))['data'];tested={j['devicefile'] for j in call('Smart','getScheduleList',dict(start=0,limit=None))['data']};added=0
+    for d in disks:
+        if not d['monitor']:call('Smart','setDeviceSettings',dict(uuid=d['uuid'],devicefile=d['devicefile'],enable=True));added+=1
+        if not tested&{d['devicefile'],d['canonicaldevicefile']}:call('Smart','setScheduledTest',dict(uuid=NEW,enable=True,devicefile=d['devicefile'],comment='Weekly short test',type='S',hour='03',month='*',dayofmonth='*',dayofweek='7'))
+    settings=call('Smart','getSettings',None)
+    # "standby": a sleeping disk is left asleep.
+    if not settings['enable']:call('Smart','setSettings',dict(settings,enable=True,powermode='standby'))
+    call('Config','applyChanges',dict(modules=['smartmontools'],force=True));return added
 def main():
     require(os.geteuid()==0,'Root required');plan=json.loads(Path('/etc/lincstation-install.json').read_text());creds=json.load(sys.stdin)
     require(run('findmnt','-n','-o','UUID','/')==plan['root_uuid'],'Wrong root filesystem')
@@ -39,6 +50,8 @@ def main():
     cmd('omv-salt','deploy','run','systemd-networkd','ssh','timezone')
     old=Path('/etc/systemd/network/80-lincstation.network')
     if old.exists():old.rename('/usr/local/lib/lincstation/original-static.network')
+    try:print('Disks watched:',watch_disks(openmediavault.rpc.call))
+    except Exception as e:print('The health check of the disks could not be switched on:',e) # The NAS works without it.
     cmd('networkctl','reload');cmd('networkctl','reconfigure','eth0')
     guide=Path('/usr/local/share/doc/lincstation/README.md')
     if guide.is_file():
