@@ -41,14 +41,14 @@ Joining Wi-Fi networks and pairing Bluetooth devices haven't been tested on the 
 
 Install updates as usual, with `sudo apt update && sudo apt upgrade` or OMV's *Update Management* page.
 
-The E1's bootloader doesn't read `/boot`. After a kernel update, a hook rebuilds the boot image and writes it to boot slot A, keeping recovery slot B as a fallback. Reboot once afterwards to start the new kernel.
+The Linux kernel stays at the version tested on the E1: updates don't change it. Don't install `linux-image-arm64`, which would bring a kernel that nobody has tried on this NAS.
 
 **Never write to the eMMC's boot, bootloader or partition-table areas by hand.**
 
 ## If something goes wrong
 
 - **The NAS doesn't come back after a restart:** unplug the power cable for 10 seconds, plug it back in, and switch it on. The front button doesn't fully cut power.
-- **A new kernel won't boot:** the bootloader falls back to the RAM recovery system in slot B on its own. Recovery answers SSH as `root` on port 2223 at @NAS_IP@. It mounts no disks.
+- **Debian won't start:** the bootloader falls back to the RAM recovery system in slot B on its own. Recovery answers SSH as `root` on port 2223 at @NAS_IP@. It mounts no disks.
 - **To start recovery on purpose:** run `sudo lincstation-update-kernel --recovery`, then `sudo systemctl reboot`.
 - **Logs:** `journalctl -b` for this boot, and `/var/log/lincstation-early-boot.log` for early startup.
 
