@@ -1,0 +1,4 @@
+# Files sent to the NAS must keep Linux line endings, also when Windows builds the app.
+* text=auto eol=lf
+*.png binary
+*.dtb binary

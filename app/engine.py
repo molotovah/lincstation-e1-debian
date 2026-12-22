@@ -75,7 +75,7 @@ class Job:
     @property
     def record(self):return self.read('backup/manifest.json') if (self.backups/'manifest.json').is_file() else {}
     def private(self,name,text):
-        f=self.folder/name;f.write_text(text,encoding='utf-8');f.chmod(0o600)
+        f=self.folder/name;f.write_text(text,encoding='utf-8',newline='\n');f.chmod(0o600)
     def owner_key(self):
         if not (self.folder/'owner-key').is_file():
             private,public=remote.new_key('lincstation-owner');self.private('owner-key.pub',public+'\n');self.private('owner-key',private)
