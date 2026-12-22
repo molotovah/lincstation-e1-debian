@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Client-side finishing step; credentials never appear in shell arguments."""
-import json,secrets,shlex,subprocess,sys,urllib.request
+import json,secrets,shlex,subprocess,sys,threading,time
 from pathlib import Path
+from progress import AptWatch
 from e1lib import save,require,software_options,DEFAULT_SOFTWARE
+from progress import disks_report
 BASE=Path(__file__).resolve().parent
 work=Path(sys.argv[1]).resolve();p=json.loads((work/'plan.json').read_text())
 sw=software_options(**(json.loads(sys.argv[2]) if len(sys.argv)>2 else DEFAULT_SOFTWARE))
@@ -16,7 +18,15 @@ dest='/tmp/e1-finish-'+p['run_id'];subprocess.run(ssh+['umask 077; mkdir -p '+de
 for name in ['finish-device.py','e1lib.py','install-desktop.sh','configure-desktop.py','setup-vnc.py']:
     subprocess.run(ssh+['cat > '+dest+'/'+name],input=(BASE/name).read_bytes(),check=True)
 with (work/'finish.log').open('a') as log:
-    subprocess.run(ssh+['python3 '+dest+'/finish-device.py'],input=json.dumps(dict(creds,software=sw)),text=True,stdout=log,stderr=subprocess.STDOUT,check=True)
+    proc=subprocess.Popen(ssh+['python3 -u '+dest+'/finish-device.py'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace')
+    proc.stdin.write(json.dumps(dict(creds,software=sw)));proc.stdin.close();watch=AptWatch()
+    def ticker():
+        while proc.poll() is None:
+            time.sleep(5)
+            if time.time()-watch.shown>=30:watch.tick()
+    threading.Thread(target=ticker,daemon=True).start()
+    for line in proc.stdout:log.write(line);log.flush();watch.line(line)
+    require(proc.wait()==0,'OMV installation failed; the last lines of '+str(work/'finish.log')+' say why')
 # Check web login on the NAS loopback, without sending a password over unencrypted LAN HTTP.
 code="""import json,sys,urllib.request
 c=json.load(sys.stdin)
@@ -31,7 +41,10 @@ text='LincStation E1 private credentials\n\nOMV: http://'+p['nas_ip']+'/\nUserna
 if sw['vnc']:text+='VNC password: '+creds['vnc']+'\nVNC requires an active HDMI desktop and SSH tunnel.\n'
 text+='SSH key: '+str(work/'owner-key')+'\n'
 (work/'LOGIN.txt').write_text(text);(work/'LOGIN.txt').chmod(0o600)
-print('Setup verified. Private credentials:',work/'LOGIN.txt')
+print('Setup verified.\n\nOpen http://'+p['nas_ip']+'/ and log in as admin. Private credentials:',work/'LOGIN.txt')
+# Old disks are common in a NAS: show their condition before anyone relies on them.
+disks=subprocess.run(ssh+['for d in /dev/sd?; do [ -b $d ] && { echo "DISK $d"; smartctl -i -A $d; }; done'],capture_output=True,text=True).stdout
+for text in disks_report(disks):print(text)
 if sw['desktop']:
     print('\nHardware video playback: VLC and mpv decode on the CPU. For hardware H.264/MPEG-2 (up to 1080p) and VP8 decoding,')
     print('install GStreamer and a GStreamer player on the NAS, then play videos in Parole:')

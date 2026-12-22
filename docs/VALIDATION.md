@@ -52,7 +52,33 @@ Running the build in emulation turned up four problems that a native Pi build hi
 - The helper lacked `systemctl` and `ssh-keygen`.
 - `ldd` crashes under QEMU, which silently left out Python's libraries. Libraries are now found with `readelf`, and a missing library stops the build.
 
-The x86-64 Linux path uses the same emulation, but it hasn't been run end to end. Apple Silicon Macs run the container natively and haven't been tested yet either.
+The x86-64 Linux path uses the same emulation; see [the second E1](#second-e1-install-and-return-to-lincos). Apple Silicon Macs run the container natively and haven't been tested yet either.
+
+## Second E1: install and return to LincOS
+
+Run on 2026-12-22 on a second E1 with LincOS v2.00.10-1.20261211, from Ubuntu in WSL 2 on an x86-64 Windows PC. Installed headless.
+
+| Step | Result | Time |
+| --- | --- | ---: |
+| `build` (Docker, emulated ARM64 root) | Artifacts matched the manifest | under 10 min |
+| Recovery in slot A, then back to LincOS | Passed | about 3 min each way |
+| `backup-offline` | Hash verified; stock partitions matched | 26 min |
+| `restore-stock` from recovery, LincOS still installed | Hashes matched twice; LincOS booted, web page and SMB answered | 22 min |
+| `stage-b`, `install`, first Debian boot | Passed | 9 min |
+| `finish` (OMV 8.9.4-1) | OMV login verified | 11 to 13 min |
+| Return to LincOS from installed Debian, including `finish-restore` | LincOS booted twice, with its original boot A and slot fields | 31 min |
+| Second OMV installation | Passed | 21 min |
+
+All restarts worked without a power cycle.
+
+**Limits of this run**
+
+- After the first restore, the owner checked LincOS in its web page. After the return from Debian, only the boot, SSH access, eMMC identity and partition hashes were checked.
+- `backup` was run with `--from-image`, on an image made beforehand over the network. The streaming mode of `backup` was not run here; `backup-offline` uses the same code.
+- The desktop, VNC, Wi-Fi connection and NVMe slots were not tested on this unit.
+- An interrupted restore and Rockchip maskrom mode were not tested.
+
+The run turned up two problems, now fixed: LincOS creates a new SSH host key at every start, which blocked `root` after a restart, and the OMV Updates page returned errors until the package lists were read again.
 
 ## CPU benchmark (Geekbench 6)
 

@@ -6,11 +6,11 @@ The manual migration and the installed system have been boot-tested on that E1. 
 
 ## Requirements and supported starting state
 
-- A **helper computer**, either macOS or Debian 13 Linux (ARM64 or x86-64), with Python 3, OpenSSH client, ADB and a wired LAN. A Raspberry Pi running ARM64 Debian is what was tested. Run this toolkit on the helper, **not on the NAS**.
+- A **helper computer**, either macOS or Debian 13 Linux (ARM64 or x86-64), with Python 3, OpenSSH client and a wired LAN. Other Linux systems, including Ubuntu in WSL 2, work through Docker like macOS. A Raspberry Pi running ARM64 Debian is what was tested. Run this toolkit on the helper, **not on the NAS**.
   - **Linux:** needs root/sudo; `build` runs `build.py` directly.
-  - **macOS:** install ADB with `brew install android-platform-tools`, plus Docker Desktop, OrbStack or Colima. `build` runs `build.py` inside a temporary, privileged `debian:trixie` ARM64 container. Only `plan.json`, the public SSH key and the three stock boot images go into the container. The Debian root is built on the container's own Linux filesystem, because macOS file sharing can't hold Linux ownership, device nodes or extended attributes. Only the boot images, root archive, manifest and host-key pins come back, and each is checked against the build manifest. Apple Silicon runs the container natively. Intel Macs run it under Docker's ARM64 emulation, which is much slower. The macOS path has not been tested end to end yet.
+  - **macOS:** install Docker Desktop, OrbStack or Colima. `build` runs `build.py` inside a temporary, privileged `debian:trixie` ARM64 container. Only `plan.json`, the public SSH key and the stock boot images go into the container. The Debian root is built on the container's own Linux filesystem, because macOS file sharing can't hold Linux ownership, device nodes or extended attributes. Only the boot images, root archive, manifest and host-key pins come back, and each is checked against the build manifest. Apple Silicon runs the container natively. Intel Macs run it under Docker's ARM64 emulation, which is much slower. The macOS path has not been tested end to end yet.
 - At least **80 GiB free space** for a potentially incompressible full eMMC backup, critical backups, build trees and images. The tested mostly-empty NAS compressed to about 5.7 GB, but do not assume another one will.
-- Stock Android 12/LincSeed, unlocked bootloader, SELinux Permissive, authorized ADB over the local network, and **stock boot slot B already running and marked successful**. Enable and authorize ADB at the NAS (see below). This toolkit does not unlock the bootloader or silently force an unknown stock B slot.
+- Stock Android 12/LincSeed, unlocked bootloader, SELinux Permissive, SSH turned on in the LincOS Console page (or authorized ADB on older versions), and **stock boot slot B already running and marked successful**. This toolkit does not unlock the bootloader or silently force an unknown stock B slot.
 - The exact tested partition layout and stock boot B/U-Boot B/DTBO B hashes in `e1lib.py`. Other hardware revisions or firmware stop before flashing. Do not remove these guards to make an unfamiliar device proceed.
 - A reserved/static NAS IP in your LAN, correct prefix/gateway/DNS, and physical power access. Keep the helper and backups on reliable storage. The install replaces the eMMC Android userdata filesystem; it does not format SATA disks.
 
@@ -20,25 +20,24 @@ Install helper prerequisites on Debian:
 
 ```sh
 sudo apt-get update
-sudo apt-get install adb openssh-client python3 sudo
+sudo apt-get install openssh-client python3 sudo
 ```
 
-On an **x86-64 helper**, `build` also installs `qemu-user` and `qemu-user-binfmt`, so the kernel can run the ARM64 programs inside the build root through QEMU emulation. Before building, it checks that the `qemu-aarch64` binfmt handler is enabled with the fix-binary (`F`) flag, and that ARM64 programs actually run in the new root. An emulated build is several times slower than a native one. Plain Debian on a PC or VM works; Docker containers and WSL may need binfmt set up on the host first. The x86-64 path has not been tested end to end yet.
+On an **x86-64 helper**, `build` also installs `qemu-user` and `qemu-user-binfmt`, so the kernel can run the ARM64 programs inside the build root through QEMU emulation. Before building, it checks that the `qemu-aarch64` binfmt handler is enabled with the fix-binary (`F`) flag, and that ARM64 programs actually run in the new root. An emulated build is several times slower than a native one. Plain Debian on a PC or VM works; Docker containers and WSL may need binfmt set up on the host first. The x86-64 path was tested with Ubuntu in WSL 2, through Docker.
 
 `build` additionally installs debootstrap, GCC, libc headers, device-tree-compiler and kmod on the helper. It bootstraps a clean Debian root, uses signed Debian repositories and pins the tested `linux-image-6.12.113+deb13-arm64` package name. If that kernel is unavailable, the build stops; selecting another kernel requires separate validation.
 
-## Enabling network ADB on the NAS
+## Access to the NAS
 
-Follow the illustrated steps in the [README](../README.md#before-you-start-turn-on-adb-on-the-nas). In short:
+Turn on SSH in the LincOS **Console** page: follow the illustrated steps in the [README](../README.md#before-you-start-turn-on-ssh-on-the-nas) and pass `--lincos-ssh` to `init`. LincOS versions without that page need [network ADB](ADB.md) instead.
 
-1. With an HDMI monitor and USB keyboard on the NAS, press **Ctrl+N** at the LincOS kiosk screen to open Android Settings.
-2. Join a **Wi-Fi network**, even when you use Ethernet. Android 12 only allows *Wireless debugging* while connected to Wi-Fi. The toolkit uses the wired address you give `init`.
-3. In *Developer options*, turn on *Wireless debugging*, then click the **label** (not the switch) to open its screen. It shows a random `IP:port` and a *Pair device with pairing code* option.
-4. From the helper: `adb pair IP:PAIRING_PORT` (enter the code), `adb connect IP:PORT`, then `adb tcpip 5555` and `adb connect NAS_IP:5555`. The toolkit expects port 5555; to use another, pass `init --adb-serial IP:PORT`.
-5. In the LincOS firewall settings, allow inbound **TCP 5555** from your LAN subnet (e.g. `192.168.1.0/24`). If pairing is refused, the firewall may also be blocking the random wireless-debugging ports.
-6. Accept the **"Allow debugging?"** prompt on the NAS screen, ticking *Always allow from this computer*. `adb devices` should list the NAS as `device`, not `unauthorized`.
+The temporary root access opened by `root` ends whenever LincOS restarts. After any reboot back into LincOS (for example the `return-stock` test), run `root` again.
 
-**Network ADB resets whenever Android restarts.** After any reboot back into stock Android (for example the `return-stock` test), turn Wireless debugging on again, reconnect to the port it shows, and run `adb tcpip 5555` before running `root` again.
+## Following progress
+
+Every stage prints its number (for example `Step 7 of 11`), what it does and what happens if power or the network is cut. Long copies and checks show a percentage, speed and remaining time, and `finish` counts the installed packages. `finish` ends with the OMV address and the condition of your disks; a disk with bad sectors is flagged even if SMART says "PASSED".
+
+After an interruption, `python3 e1-migrate.py --work "$WORK" status` lists the steps already completed.
 
 ## Staged migration
 
@@ -48,6 +47,7 @@ Use a private directory outside this toolkit. Substitute your own NAS address, g
 cd installer
 WORK="$HOME/e1-private"
 python3 e1-migrate.py --work "$WORK" init \
+  --lincos-ssh \
   --nas 192.168.1.50/24 --gateway 192.168.1.1 \
   --timezone America/Los_Angeles --user nas
 python3 e1-migrate.py --work "$WORK" root
@@ -82,7 +82,7 @@ Turning off the desktop (item 1) gives a headless NAS and turns off the app grou
 
 Without a terminal and without flags, `init` installs everything. The choices are saved in `config.json`. You can change them right up to the last step by passing the same flags to `finish`, for example `finish --no-desktop`.
 
-`root` uses the stock owner-authorized ADB connection and authenticated aria2 RPC to place a self-removing root cron job in LincSeed. It creates temporary, key-only SSH on NAS loopback port 2222, forwarded through ADB to helper port 22222. Its public host key is pinned using ADB. The cron job removes itself; the SSH listener lasts until reboot. The aria2 RPC secret is kept in memory and is not logged.
+With `--lincos-ssh`, `root` logs in to the LincOS SSH service and starts a temporary, key-only SSH server on NAS port 443. With ADB, `root` uses the stock owner-authorized ADB connection and authenticated aria2 RPC to place a self-removing root cron job in LincSeed. It creates temporary, key-only SSH on NAS loopback port 2222, forwarded through ADB to helper port 22222. Its public host key is pinned using ADB. The cron job removes itself; the SSH listener lasts until reboot. The aria2 RPC secret is kept in memory and is not logged.
 
 `backup` saves critical partitions, eMMC boot areas and a partition table, verifies critical files against source hashes, streams/compresses the entire eMMC, then re-reads/decompresses the saved file and compares its raw length/hash to the source stream. This is a **live stock backup**, not an offline filesystem-consistent snapshot. Keep it even though the migration only formats userdata. On an interrupted backup, preserve/move the partial backup directory before retrying; partial files are not silently overwritten.
 
@@ -106,7 +106,7 @@ Test a normal restart back into stock B **before replacing B**:
 ```sh
 python3 e1-migrate.py --work "$WORK" return-stock --write
 python3 e1-migrate.py --work "$WORK" reboot --from recovery
-# Back in Android; reauthorize/reconnect ADB if needed:
+# Back in LincOS; root asks for the Console password again:
 python3 e1-migrate.py --work "$WORK" root
 python3 e1-migrate.py --work "$WORK" verify-stock
 ```
@@ -119,6 +119,10 @@ python3 e1-migrate.py --work "$WORK" reboot --from stock
 # reboot waits for recovery:
 python3 e1-migrate.py --work "$WORK" verify-a
 ```
+
+### Prove the way back to LincOS
+
+`stage-b` refuses to replace stock boot B until a restore from backup has booted. Follow [RESTORE.md](RESTORE.md#prove-it-before-installing) now, then return to recovery A with `stage-a`, `reboot` and `verify-a`.
 
 ### 2. Install and boot recovery B
 
@@ -259,7 +263,7 @@ Wi-Fi and Bluetooth come from a Realtek RTL8822CS module. Debian's `rtw88_8822cs
 
 The tested restart fix removes the RK809 PMIC `system-power-controller` property from the DT, allowing PSCI firmware restart. The stock-compatible `reboot_mode` symbol is retained for DTBO application. Both the Android header DTB and Rockchip resource DTB are replaced. `/init` must be executable (0755); this is explicitly checked and tested. Power-off still works with this change: Linux powers off through PSCI, and the NAS starts again from the front power button (see [VALIDATION.md](VALIDATION.md#power-off-and-automatic-desktop-login)).
 
-If boot A fails, B remains the recovery route. Use a verified previous full A image from `/var/lib/lincstation/` or your private build directory only after checking CID, partition size and image hash. Automatic full Android restoration is intentionally not provided: a full-eMMC restore is a separate operation that must account for the live system and exact backup target. Original eMMC boot-area backups are retained as well.
+If boot A fails, B remains the recovery route. Use a verified previous full A image from `/var/lib/lincstation/` or your private build directory only after checking CID, partition size and image hash. To put LincOS back, see [RESTORE.md](RESTORE.md). Original eMMC boot-area backups are retained as well.
 
 ## Validation and sources
 

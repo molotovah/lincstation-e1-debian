@@ -12,7 +12,8 @@ def build(work):
     require('VERSION_ID="13"' in Path('/etc/os-release').read_text(),'Debian 13 helper required')
     os.umask(0o077);plan=json.loads((work/'plan.json').read_text());out=work/'build'
     require(not out.exists(),'Build directory exists; preserve it and choose a fresh work build directory before retrying')
-    for name,digest in STOCK.items():require(sha(work/'backup'/name)==digest,'Stock backup hash mismatch')
+    for name,digest in stock_hashes(plan).items():require(sha(work/'backup'/name)==digest,'Stock backup hash mismatch')
+    template=template_boot(work/'backup')
     require(sha(BASE/'assets/e1-tested-board.dtb')==DTB_SHA,'Tested DTB mismatch')
     require(shutil.disk_usage(work).free>8*1024**3,'At least 8 GiB free required for build')
     out.mkdir(mode=0o700);root=out/'rootfs';ram=out/'ram';assets=out/'boot-assets'
@@ -121,7 +122,7 @@ def build(work):
     for d in ram.rglob('*'):
         if d.is_dir() and not d.is_symlink():d.chmod(0o755)
     (ram/'root').chmod(0o700);(ram/'root/.ssh').chmod(0o700);(ram/'tmp').chmod(0o1777)
-    assets.mkdir();stock=out/'stock-boot';subprocess.run([sys.executable,str(BASE/'assets/unpack_bootimg.py'),'--boot_img',str(work/'backup/boot_b.img'),'--out',str(stock)],check=True)
+    assets.mkdir();stock=out/'stock-boot';subprocess.run([sys.executable,str(BASE/'assets/unpack_bootimg.py'),'--boot_img',str(template),'--out',str(stock)],check=True)
     resource_tool=out/'resource_tool';subprocess.run(['gcc','-O2',str(BASE/'assets/resource_tool.c'),'-o',str(resource_tool)],check=True)
     resource=out/'resource';subprocess.run([str(resource_tool),'--unpack','--image='+str(stock/'second'),str(resource)],check=True)
     shutil.copy2(BASE/'assets/e1-tested-board.dtb',assets/'board.dtb');shutil.copy2(assets/'board.dtb',resource/'rk-kernel.dtb')

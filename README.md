@@ -2,11 +2,13 @@
 
 Replace the stock Android/LincOS firmware on a **LincStation E1** NAS (Rockchip RK3568, 4 GB RAM, 64 GB eMMC) with plain **Debian 13 ARM64** and **OpenMediaVault 8**. You can keep it headless or add a lightweight LXDE desktop, a choice of app groups, and VNC.
 
-**[Read the full step-by-step installation guide](docs/INSTALL.md)** · [What you need](#what-you-need) · [Turning on ADB](#before-you-start-turn-on-adb-on-the-nas) · [Quick start](#quick-start) · [What was tested](docs/VALIDATION.md)
+**[Beginner guide for Windows](docs/BEGINNERS.md)** · **[Full step-by-step installation guide](docs/INSTALL.md)** · [What you need](#what-you-need) · [Turning on SSH](#before-you-start-turn-on-ssh-on-the-nas) · [Going back to LincOS](docs/RESTORE.md) · [Quick start](#quick-start) · [What was tested](docs/VALIDATION.md)
 
-> **Status: experimental.** The process below worked on one E1. The reusable installer in `installer/` has passed build and unit tests, but nobody has run it end to end on a second stock E1 yet. Read [docs/INSTALL.md](docs/INSTALL.md) completely before touching your NAS, and keep your backups.
+> **Status: experimental.** The original process worked on one E1. This fork's installer, including the way back to LincOS, was then run end to end on a second E1 ([results](docs/VALIDATION.md#second-e1-install-and-return-to-lincos)). Read [docs/INSTALL.md](docs/INSTALL.md) completely before touching your NAS, and keep your backups.
 
-## How I did it
+This is a fork of [bourbonicfisky/lincstation-e1-debian](https://github.com/bourbonicfisky/lincstation-e1-debian), which did the original port. It adds a tested return to LincOS, access through the LincOS SSH service, building on Windows through WSL 2, support for LincOS v2.00.10, and progress display.
+
+## How the original author did it
 
 1. **Enabled developer mode and connected through ADB.**
    This gave me an Android shell with limited permissions.
@@ -64,51 +66,50 @@ The helper does the backup, builds the Debian images and drives every step over 
 | --- | --- | --- |
 | Debian 13 on ARM64 (e.g. Raspberry Pi) | Natively | Yes, the original migration used a Pi |
 | Debian 13 on x86-64 | Through QEMU ARM64 emulation; slower | Not yet |
+| Windows with WSL 2, or other Linux | In a temporary Debian container, through Docker and QEMU emulation | Yes, Ubuntu in WSL 2: build in about 10 minutes, then a full install |
 | macOS on Apple Silicon | In a temporary Debian ARM64 container | Not yet |
 | macOS on Intel | In a temporary Debian container under Docker's ARM64 emulation; slowest | Build tested (about 50 minutes); not yet used for a real install |
 
-On Debian, install `adb`, `openssh-client` and `python3`. On a Mac, install `adb` with `brew install android-platform-tools`, plus Docker Desktop, OrbStack or Colima.
+On Debian, install `openssh-client` and `python3`. On a Mac, install Docker Desktop, OrbStack or Colima. On Ubuntu, including Ubuntu in WSL, run `sudo apt install docker.io qemu-user-binfmt openssh-client python3 && sudo usermod -aG docker "$USER"`, then close the terminal and open a new one. `adb` is only needed for [older LincOS versions](docs/ADB.md). A Windows assistant that needs neither WSL nor Docker is planned but does not exist yet.
 
-## Before you start: turn on ADB on the NAS
+## Before you start: turn on SSH on the NAS
 
-The installer gets in through Android's debugging connection (ADB) over the network, and you have to switch it on at the NAS itself. You'll need an HDMI monitor and a USB keyboard (a mouse helps) plugged into the NAS.
+SSH lets the installer talk to the NAS. You only need a web browser: no monitor, no keyboard, no opening the case.
 
-1. **Open Android Settings.** The NAS boots into the LincOS kiosk screen. Press **Ctrl+N** on the keyboard to open Settings.
-2. **Connect the NAS to Wi-Fi**, even if you'll use the wired connection. Android won't turn on wireless debugging without a Wi-Fi network. The installer itself still uses the wired IP.
-3. **Open Developer options** (*Settings → System → Developer options*) and make sure *Use developer options* is on. It was already on on the tested unit. If Developer options isn't listed, open *About device* and tap *Build number* seven times.
+**1. Check your LincOS version.** Open `http://NAS_IP:50080` in a browser (replace `NAS_IP` with the address of your NAS, for example `192.168.1.50`) and log in with the main account. Open **System Upgrade**. This guide was written for **v2.00.10-1.20261211**.
 
-   ![Developer options with "Use developer options" turned on](docs/images/adb-1-developer-options.png)
+<img src="docs/images/ssh-0-version.png" width="300" alt="System Upgrade page showing version LincStation-E1_OS_v2.00.10-1.20261211">
 
-4. **Turn on Wireless debugging, then open it.** Flip the switch, then **click the words "Wireless debugging" to the left of the switch**. The switch only turns it on; clicking the label opens its settings screen.
+- Older version? SSH does not exist there. Update LincOS, or use [ADB](docs/ADB.md).
+- Newer version? The installer stops before writing anything, because it does not know that firmware yet.
+- Once you have started, **do not update LincOS** until you have finished.
 
-   ![The Wireless debugging row in Developer options](docs/images/adb-2-open-wireless-debugging.png)
+**2. Open the app menu**, the grid icon at the top left.
 
-5. **Pair the helper.** The Wireless debugging screen shows the NAS's *IP address & Port*. The port is random, not 5555. Choose *Pair device with pairing code*, then on the helper run:
+<img src="docs/images/ssh-1-app-menu.png" width="480" alt="LincOS desktop with the grid icon at the top left highlighted">
 
-   ```sh
-   adb pair NAS_IP:PAIRING_PORT          # enter the six-digit code shown on the NAS
-   adb connect NAS_IP:PORT               # the "IP address & Port" from this screen
-   adb tcpip 5555                        # switch ADB to the fixed port the installer uses
-   adb connect NAS_IP:5555
-   ```
+**3. Open Console.** It is not called SSH.
 
-   ![The Wireless debugging screen with its IP address, port and pairing option](docs/images/adb-3-wireless-debugging-screen.png)
+<img src="docs/images/ssh-2-console-icon.png" width="640" alt="LincOS app menu with the Console icon highlighted">
 
-6. **Allow ADB through the LincOS firewall.** Add a rule allowing **TCP port 5555** from your LAN, for example `192.168.1.0/24`. If pairing or the first connect is refused, the firewall may also be blocking the random ports shown on the Wireless debugging screen.
-7. **Accept the prompt.** When the helper connects, an **"Allow debugging?"** prompt appears on the NAS screen. Tick *Always allow from this computer* and accept. `adb devices` should list the NAS as `device`, not `unauthorized`.
+**4. Turn on Service Status.**
 
-Network ADB switches off again whenever Android restarts. If `adb connect NAS_IP:5555` fails after a reboot, repeat steps 4 and 5 (pairing is remembered, so `adb connect` to the shown port, then `adb tcpip 5555`, is usually enough).
+<img src="docs/images/ssh-3-console-page.png" width="300" alt="Console page with the Service Status switch highlighted">
+
+**5. Copy the password straight away and keep it safe.** LincOS shows it only once. If you lose it, **Reset** on the same page creates a new one, and the old one stops working.
+
+The account is always `lincos`. This password gives full control of the NAS: never share it, and never open ports 29922 or 29923 on your internet router.
 
 ## Quick start
 
 ```sh
-git clone https://github.com/bourbonicfisky/lincstation-e1-debian.git
+git clone https://github.com/molotovah/lincstation-e1-debian.git
 cd lincstation-e1-debian/installer
 WORK="$HOME/e1-private"          # private state; never commit or share this
 python3 e1-migrate.py --work "$WORK" init \
   --nas 192.168.1.50/24 --gateway 192.168.1.1 \
-  --timezone America/Los_Angeles --user nas
-python3 e1-migrate.py --work "$WORK" root
+  --timezone America/Los_Angeles --user nas --lincos-ssh
+python3 e1-migrate.py --work "$WORK" root      # asks for the Console password
 python3 e1-migrate.py --work "$WORK" backup
 python3 e1-migrate.py --work "$WORK" build
 ```
@@ -136,9 +137,9 @@ The installer leaves a guide on the NAS itself, covering everyday use, fan profi
 
 ## Using an AI coding agent
 
-I worked out this migration with AI coding agents, and the repository contains everything an agent needs to run the installer for you: the staged CLI, the full guide in [docs/INSTALL.md](docs/INSTALL.md), and agent-specific rules in [AGENTS.md](AGENTS.md). Open the repository in an agent such as Claude Code or Codex on your helper computer and ask it to follow AGENTS.md.
+The original author and this fork both worked with AI coding agents, and the repository contains everything an agent needs to run the installer for you: the staged CLI, the full guide in [docs/INSTALL.md](docs/INSTALL.md), and agent-specific rules in [AGENTS.md](AGENTS.md). Open the repository in an agent such as Claude Code or Codex on your helper computer and ask it to follow AGENTS.md.
 
-Some steps still need you. The agent should stop and ask you to turn on ADB at the NAS screen, to power-cycle the NAS if it hangs, to pick your software extras, and to confirm before anything is erased. Don't let an agent bypass the installer's safety checks.
+Some steps still need you. The agent should stop and ask you to turn on SSH in the LincOS Console page, to power-cycle the NAS if it hangs, to pick your software extras, and to confirm before anything is erased. Don't let an agent bypass the installer's safety checks.
 
 ## Safety notes
 
@@ -153,7 +154,10 @@ Some steps still need you. The agent should stop and ask you to turn on ADB at t
 ```
 installer/        the migration toolkit (run on the helper machine)
   e1-migrate.py     staged migration CLI: init → root → backup → build → test → install → finish
-  root-stock.py     root access through the stock aria2 service
+  root-lincos.py    temporary root access through the LincOS SSH service
+  root-stock.py     root access through ADB and the stock aria2 service, for older LincOS
+  stockimage.py     reads partitions from the full eMMC backup
+  progress.py       step numbers, progress bars and disk health report
   build.py          builds the recovery and installed boot images plus the Debian root
   device.py         guarded on-device checks and writes
   finish*.py        installs OMV and the chosen extras on the new system
@@ -163,14 +167,20 @@ installer/        the migration toolkit (run on the helper machine)
   assets/           E1 device tree, tested DTB, AOSP mkbootimg, Rockchip resource tool
   tests/            non-device guard tests
 docs/
+  BEGINNERS.md      beginner guide, for Windows
   INSTALL.md        full step-by-step guide
+  RESTORE.md        backups and going back to LincOS
+  ADB.md            access on older LincOS versions
   VALIDATION.md     what was measured and what wasn't
   images/           screenshots for the README
 ```
 
 Documentation:
 
+- **[docs/BEGINNERS.md](docs/BEGINNERS.md)**: beginner guide, for Windows
 - **[docs/INSTALL.md](docs/INSTALL.md)**: the full step-by-step installation guide
+- **[docs/RESTORE.md](docs/RESTORE.md)**: backups and going back to LincOS
+- [docs/ADB.md](docs/ADB.md): access on older LincOS versions, without the Console page
 - [docs/VALIDATION.md](docs/VALIDATION.md): what was measured on real hardware, and what wasn't
 - [AGENTS.md](AGENTS.md): instructions for AI coding agents running the installer
 

@@ -47,6 +47,9 @@ def main():
     guide=Path('/usr/local/share/doc/lincstation/README.md')
     if guide.is_file():
         copy=home/'LINCSTATION-README.md';shutil.copy2(guide,copy);copy.chmod(0o644);os.chown(copy,u.pw_uid,u.pw_gid)
+    # OMV adds package sources while it configures itself. Its Updates page shows an error until the lists are read again.
+    cmd('apt-get','update');cmd('apt-get','-y','--option','DPkg::Options::=--force-confdef','--option','DPkg::Options::=--force-confold','upgrade')
+    cmd('omv-rpc','-u','admin','Apt','enumerateUpgraded',stdout=subprocess.DEVNULL)
     cmd('systemctl','is-active','--quiet','ssh','nginx','openmediavault-engined','lincstation-boot-success')
     require(not run('dpkg','--audit'),'Package audit requires attention')
     extras=(['LXDE']+sw['apps'] if sw['desktop'] else [])+(['VNC'] if sw['vnc'] else [])+(['autologin'] if sw.get('autologin') else [])

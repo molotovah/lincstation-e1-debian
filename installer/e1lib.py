@@ -1,21 +1,49 @@
 """Common E1 formats and guards. No device-specific credentials are distributed."""
-import gzip,hashlib,json,os,stat,struct,subprocess,zlib
+import gzip,hashlib,json,mmap,os,stat,struct,subprocess,zlib
 from pathlib import Path
 BOOT_SIZE=157286400
-EMMC_SIZE=62545461248
-ROOT_SIZE=50643042304
-ROOT_PARTUUID='43580000-0000-4463-8000-4fd300004373'
+# eMMC capacity and GPT identifiers differ between units: they are recorded in plan.json, then enforced.
+EMMC_RANGE=(62*10**9,63*10**9)
+PARTITIONS={3:'uboot_b',6:'misc',8:'dtbo_b',11:'boot_a',12:'boot_b',15:'metadata',19:'userdata'}
 KERNEL='6.12.113+deb13-arm64'
 STOCK={'boot_b.img':'78e4ceaac9c714a68859f00a4aaee1c3bd18d435eb935ed22198243d46b753da','dtbo_b.img':'59b971b4300092de56164904d6a1747276eb569acfc31c09dda6569aa5c8e57d','uboot_b.img':'fa9a48ed3b4ff7032b96511c4dbc4d80b076873f1051e61eda3687124e369f56'}
+# STOCK is the boot chain the Linux images were developed on. The template boot image must match it.
+# Stock slot B must match one known firmware before anything is written.
+FIRMWARES={'tested-original':STOCK,'v2.00.10-1.20261211':dict(STOCK,**{'boot_b.img':'b8dea0825b7cb988db600bc774c64a1c78fb3e60550fac5bf001cda839f093a3','uboot_b.img':'5256d5a597d70b28d9a334c241645ebe94868da7d8d519088080f6ad6499b459'})}
 DTB_SHA='1fce124bfe67804135ad04f40756754aa7b149fab9794a9dfc3f2716848da933'
 def require(ok,message):
     if not ok:raise RuntimeError(message)
 def run(*args,**kw):return subprocess.check_output(list(map(str,args)),text=True,**kw).strip()
-def sha(path):
-    h=hashlib.sha256()
-    with open(path,'rb') as f:
-        while block:=f.read(4194304):h.update(block)
+# Optional progress callback: HOOK(label, bytes done, bytes total).
+HOOK=None
+def report(label,done,total):
+    if HOOK and total:HOOK(label,done,total)
+def sha_device(path):
+    # O_DIRECT: partition and whole-disk nodes have separate page caches, and a stale one hides the real flash contents.
+    h=hashlib.sha256();f=os.open(path,os.O_RDONLY|os.O_DIRECT);done=0
+    try:
+        total=os.lseek(f,0,os.SEEK_END);os.lseek(f,0,os.SEEK_SET)
+        with mmap.mmap(-1,4194304) as buf:
+            while n:=os.readv(f,[buf]):h.update(memoryview(buf)[:n]);done+=n;report('Checking '+Path(path).name+' on the NAS',done,total)
+    finally:os.close(f)
     return h.hexdigest()
+def sha(path):
+    if stat.S_ISBLK(os.stat(path).st_mode):return sha_device(path)
+    h=hashlib.sha256();done=0;total=os.stat(path).st_size
+    with open(path,'rb') as f:
+        while block:=f.read(4194304):h.update(block);done+=len(block);report('Checking '+Path(path).name,done,total)
+    return h.hexdigest()
+def identify_firmware(hashes):
+    for name,expected in FIRMWARES.items():
+        if all(hashes.get(k)==v for k,v in expected.items()):return name
+    raise RuntimeError('Unsupported stock firmware in slot B; nothing was written')
+def stock_hashes(plan):
+    require(plan.get('firmware') in FIRMWARES,'Unknown firmware in plan.json');return FIRMWARES[plan['firmware']]
+def template_boot(backup):
+    for name in ('boot_b.img','boot_a.img'):
+        f=Path(backup)/name
+        if f.is_file() and sha(f)==STOCK['boot_b.img']:return f
+    raise RuntimeError('No backed-up boot slot matches the tested template image')
 def save(path,value):
     path=Path(path);tmp=path.with_suffix(path.suffix+'.tmp');tmp.write_text(json.dumps(value,indent=2)+'\n');tmp.chmod(0o600);tmp.replace(path)
 def read_ab(sector):

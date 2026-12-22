@@ -4,6 +4,8 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import e1lib as lib
 import device
+GEOMETRY={'emmc_size':10,'root_size':5,'root_partuuid':'u'}
+PLAN={'emmc_cid':'expected','emmc_size':10,'root_partition_size':5,'root_partition_partuuid':'u','firmware':'v2.00.10-1.20261211','root_uuid':'r'}
 class Formats(unittest.TestCase):
     def sector(self):
         b=bytearray(512);b[:5]=b'\0AB0\x01';b[8:12]=bytes([0,0,0,0]);b[12:16]=bytes([15,0,1,0]);b[28:32]=struct.pack('>I',zlib.crc32(b[:28]));b[32:]=os.urandom(480);return bytes(b)
@@ -43,8 +45,8 @@ class Formats(unittest.TestCase):
             metadata.assert_not_called();image.assert_not_called()
     def test_wrong_stock_boot_stops_before_any_write(self):
         import io
-        p={'emmc_cid':'expected','stock':True,'cmdline':'androidboot.slot_suffix=_b','slot_b':[15,0,1,0],'device':'/dev/block/mmcblk2'}
-        request={'action':'stage-a','plan':{'emmc_cid':'expected'},'manifest':{'recovery':{},'installed':{}}}
+        p={'emmc_cid':'expected','stock':True,'cmdline':'androidboot.slot_suffix=_b','slot_b':[15,0,1,0],'device':'/dev/block/mmcblk2',**GEOMETRY}
+        request={'action':'stage-a','plan':PLAN,'manifest':{'recovery':{},'installed':{}}}
         with patch.object(device,'probe',return_value=p),patch('sys.stdin',io.StringIO(json.dumps(request))),patch.object(device,'sha',return_value='wrong'),patch.object(device,'write_ab') as metadata,patch.object(device,'write_image') as image:
             with self.assertRaisesRegex(RuntimeError,'Unknown stock'):device.main()
             metadata.assert_not_called();image.assert_not_called()

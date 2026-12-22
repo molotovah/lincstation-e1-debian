@@ -4,7 +4,7 @@ This repository has what an agent needs to run a LincStation E1 migration: the s
 
 ## Run the stages in order
 
-`init → root → backup → build → stage-a → reboot → verify-a → return-stock → reboot → root → verify-stock → stage-a → reboot → verify-a → stage-b → reboot → verify-b → install → reboot → verify-debian → finish`
+`init → root → backup → build → stage-a → reboot → verify-a → backup-offline → return-stock → reboot → root → verify-stock → stage-a → reboot → verify-a → restore-stock --dry-run → restore-stock --write → reboot → root → verify-restore → stage-a → reboot → verify-a → stage-b → reboot → verify-b → install → reboot → verify-debian → finish`
 
 `python3 e1-migrate.py --work WORK status` shows which stages have completed. After each `reboot`, the CLI prints which system came back and the next command to run.
 
@@ -12,10 +12,11 @@ This repository has what an agent needs to run a LincStation E1 migration: the s
 
 Stop and ask the user to do these:
 
-- **Turn on network ADB** at the NAS: HDMI monitor and keyboard, Ctrl+N, Wi-Fi, Wireless debugging, pairing, the firewall rule, and accepting the "Allow debugging?" prompt. See the README. This has to be redone after every reboot back into Android.
+- **Turn on SSH** in the LincOS Console page, and type its password when `root` asks for it. See the README.
+- **Turn on network ADB** at the NAS only on LincOS versions without the Console page ([docs/ADB.md](docs/ADB.md)): HDMI monitor and keyboard, Ctrl+N, Wi-Fi, Wireless debugging, pairing, the firewall rule, and accepting the "Allow debugging?" prompt. This has to be redone after every reboot back into Android.
 - **Power cycles.** If `reboot` reports that the NAS hasn't come back, ask the user to unplug the power cable for 10 seconds, plug it back in, and switch it on. Never treat a power cycle as a successful software reboot.
 - **Software choices** at `init`: headless, or the desktop with app groups and VNC.
-- **Confirmation before every destructive stage.** `stage-a`, `stage-b`, `return-stock` and `install` need `--write`. `install` also needs `--erase-emmc-userdata` with the exact eMMC CID, and erases the Android userdata partition. Show the user the stage and the CID, and wait for an explicit yes.
+- **Confirmation before every destructive stage.** `stage-a`, `stage-b`, `return-stock`, `recovery-a`, `finish-restore`, `restore-stock` and `install` need `--write`. `install` and `restore-stock` also need `--erase-emmc-userdata` with the exact eMMC CID, and replace the eMMC userdata partition. Show the user the stage and the CID, and wait for an explicit yes.
 
 ## Never do these
 
