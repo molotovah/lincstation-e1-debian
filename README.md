@@ -141,6 +141,7 @@ Install updates from the **Update Management** page of OpenMediaVault. They do n
 | LincOS refuses the password | On the Console page, click **Reset** and use the new password |
 | "Unsupported stock firmware" | Your LincOS version is not known yet. Nothing was changed. [Tell us your version](https://github.com/molotovah/lincstation-e1-debian/issues) |
 | "This PC has no space left" | Delete some files on the PC, then choose the same task again |
+| You closed the assistant while it was working | Open it again and choose **the same task**. It asks before closing, because the NAS may not start until the task is finished |
 | It stops again at the same place | [Open an issue](https://github.com/molotovah/lincstation-e1-debian/issues) and copy the message. **Never send your backup folder** |
 
 ## Good to know

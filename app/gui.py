@@ -94,7 +94,10 @@ class Bridge(QObject):
     waiting=None
     @Slot()
     def askLeave(self):
-        if self.question!='leave':self.pose('leave','Work in progress','The assistant is still working. Closing now interrupts it.')
+        if self.question!='leave':self.pose('leave','Work in progress','The assistant is still working on your NAS. Closing now interrupts it, and the NAS may not start until you open the assistant again and finish the same task.')
+    def closing_session(self,session):
+        """The PC is about to switch off or log out: ask the system to wait."""
+        if self.running and not self.leaving:session.cancel();self.askLeave()
     def pose(self,kind,title,text):self.questionTitle=title;self.questionText=text;self.question=kind
     # ---- the work, on its own thread
     def work(self,job,warning):
@@ -137,7 +140,7 @@ class Bridge(QObject):
 def create(engine,version,folder,show=True,still=False,dark=None):
     """Load the window. still stops the animations, for pictures."""
     os.environ.setdefault('QT_QUICK_CONTROLS_STYLE','Basic');qt=QGuiApplication.instance() or QGuiApplication(sys.argv[:1]);qt.setApplicationName('LincStation E1 Assistant');qt.setWindowIcon(QIcon(str(UI/'icon.png')))
-    [QFontDatabase.addApplicationFont(str(f)) for f in sorted(UI.glob('*.ttf'))];app=Bridge(engine,version,folder);app.show=show;app.still=still;hints=qt.styleHints()
+    [QFontDatabase.addApplicationFont(str(f)) for f in sorted(UI.glob('*.ttf'))];app=Bridge(engine,version,folder);app.show=show;qt.commitDataRequest.connect(app.closing_session,Qt.ConnectionType.DirectConnection);app.still=still;hints=qt.styleHints()
     scheme=lambda:hints.colorScheme()==Qt.ColorScheme.Dark
     app.dark=scheme() if dark is None else dark
     if dark is None:hints.colorSchemeChanged.connect(lambda _:setattr(app,'dark',scheme()))
