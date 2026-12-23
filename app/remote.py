@@ -14,6 +14,9 @@ def new_key(comment):
 def port_open(host,port,timeout=2):
     try:socket.create_connection((host,port),timeout=timeout).close();return True
     except OSError:return False
+# How much the NAS may send before the PC has read it. sshd keeps up to 16 MB waiting for a slow PC; when that is full, it moves all of it
+# for every 32 KB it sends, and the copy stays at 3 MB/s. A smaller window never fills it, and is still far more than a home network needs.
+WINDOW=4*1024*1024
 class Lost(RuntimeError):pass # The connection ended in the middle of a command.
 class Pinned(paramiko.MissingHostKeyPolicy):
     def __init__(self,expected):self.expected=expected
@@ -24,7 +27,7 @@ class Session:
     def __init__(self,host,mode,private,expected):
         self.client=paramiko.SSHClient();self.client.set_missing_host_key_policy(Pinned(expected))
         self.client.connect(host,PORTS[mode],'root',pkey=paramiko.Ed25519Key.from_private_key(io.StringIO(private)),allow_agent=False,look_for_keys=False,timeout=15,banner_timeout=30,auth_timeout=30)
-        t=self.client.get_transport();t.set_keepalive(15);t.default_window_size=64*1024*1024
+        t=self.client.get_transport();t.set_keepalive(15);t.default_window_size=WINDOW
     def close(self):self.client.close()
     def run(self,command,feed=None,out=None,hook=None,check=True):
         """feed: bytes or iterator of bytes. out: function receiving output chunks. Returns (code, output, error text)."""

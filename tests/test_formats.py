@@ -95,6 +95,7 @@ class Formats(unittest.TestCase):
                 with f.services_later(lambda *a:done.append(a)):
                     with open(f.FAST/'later','a') as later:later.write('nfs-other.service\ncron.service\n')
                 self.assertEqual(ran[-1],['systemctl','restart','nginx.service','cron.service']);self.assertFalse(f.FAST.exists())
+    def test_window_of_the_connection(self):self.assertLessEqual(remote.WINDOW,8<<20) # with 16 MB or more, sshd can get stuck at 3 MB/s
     def test_files_of_the_images(self):
         """Every file that build.py takes by its name exists once, and every service is switched on or started by another one."""
         system=APP.parent/'system';text=(system/'build.py').read_text(encoding='utf-8');names=set(re.findall(r"part\('([^']+)'\)",text))|set(re.findall(r"'(lincstation-[\w-]+\.(?:service|timer))'",text));self.assertGreater(len(names),20)
