@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs on the new Debian system: install OpenMediaVault and create the console user."""
-import json,os,re,shutil,subprocess,sys,time
+import contextlib,json,os,re,shutil,subprocess,sys,time
 from pathlib import Path
 from e1lib import require,run
 
@@ -26,20 +26,64 @@ def phase(name):print(f'[{time.monotonic()-BEGIN:.0f} s] {name}',flush=True)
 def damaged(report):
     """Program files of 'dpkg --verify' whose contents differ. Settings (marked c) may differ."""
     return [m[1] for l in report.splitlines() if (m:=re.match(r'..5......   (/(?:usr|bin|sbin|lib)/.*)',l))]
+FAST=Path('/var/lib/lincstation-fast');POLICY=Path('/usr/sbin/policy-rc.d');INITRD=Path('/etc/initramfs-tools/update-initramfs.conf') # not under /run: programs cannot be started from there
+# Measured on the NAS: systemd read its files again 166 times, for 1.25 s each. Do it only before a service really starts.
+SYSTEMCTL="""#!/bin/sh
+for a in "$@"; do case "$a" in
+daemon-reload) : > /var/lib/lincstation-fast/wanted; exit 0;;
+start|stop|restart|reload|try-restart|reload-or-restart|try-reload-or-restart|--now) if [ -e /var/lib/lincstation-fast/wanted ]; then rm -f /var/lib/lincstation-fast/wanted; /usr/bin/systemctl daemon-reload; fi;;
+esac; done
+exec /usr/bin/systemctl "$@"
+"""
+# Packages ask this file before they start a service. Stops are allowed; starts are written down for later.
+LATER="""#!/bin/sh
+# e1-fast
+case "$2" in *start*|*reload*) echo "$1" >> /var/lib/lincstation-fast/later; exit 101;; esac
+exit 0
+"""
+@contextlib.contextmanager
+def no_initrd():
+    """Do not build /boot/initrd.img again and again (40 s each): this NAS starts with its own image, never with that file."""
+    old=INITRD.read_text() if INITRD.is_file() else None
+    if old:INITRD.write_text(re.sub(r'(?m)^update_initramfs=.*','update_initramfs=no',old))
+    try:yield
+    finally:
+        if old:INITRD.write_text(re.sub(r'(?m)^update_initramfs=.*','update_initramfs=yes',old))
+def service_names(text):
+    """The services that packages wanted to start, once each, in order."""
+    return list(dict.fromkeys(n if '.' in n else n+'.service' for n in text.split()))
+@contextlib.contextmanager
+def services_later(cmd):
+    """Start the services once, after all packages, instead of several times each. (One of them took 90 s to stop again.)"""
+    FAST.mkdir(exist_ok=True) # after a power cut, the list of services to start is still there
+    (FAST/'systemctl').write_text(SYSTEMCTL);(FAST/'systemctl').chmod(0o755);(FAST/'later').touch()
+    mine=not POLICY.exists() or 'e1-fast' in POLICY.read_text()
+    if mine:POLICY.write_text(LATER);POLICY.chmod(0o755)
+    try:yield ['--option','DPkg::Path=/var/lib/lincstation-fast:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin']
+    finally:
+        if mine:POLICY.unlink(missing_ok=True) # after an error the list stays, for the next attempt
+    names=service_names((FAST/'later').read_text());phase('Starting the services');cmd('systemctl','daemon-reload');subprocess.run(['systemctl','reload','dbus.service'])
+    ask=lambda *a:subprocess.run(['systemctl',*a],capture_output=True,text=True).stdout.strip()
+    names=dict.fromkeys(ask('show','-p','Id','--value',n) or n for n in names) # nfs-kernel-server is another name of nfs-server
+    names=[n for n in names if ask('is-enabled',n) in ('enabled','generated')] # the others start when a service needs them; file sharing over NFS must stay off
+    # A service that cannot start does not stop the installation; the important ones are checked at the end.
+    if names:subprocess.run(['systemctl','restart',*names])
+    shutil.rmtree(FAST)
 def install_packages(cmd):
-    if MARK.exists():
-        # The power went off during an earlier attempt: finish what dpkg had started, and replace files that were not written completely.
-        phase('Repairing the interrupted installation');cmd('dpkg','--configure','-a','--force-confdef','--force-confold')
-        files=damaged(subprocess.run(['dpkg','--verify'],capture_output=True,text=True).stdout)
-        owners=sorted({l.split(':')[0] for f in files for l in subprocess.run(['dpkg-query','-S',f],capture_output=True,text=True).stdout.splitlines() if not l.startswith('diversion ')})
-        if owners:cmd('apt-get','update');cmd('apt-get','-y',*KEEP,'--reinstall','install',*owners)
-    MARK.touch();os.sync();phase('Reading the package lists')
-    cmd('curl','-fsSL','--retry','3','https://packages.openmediavault.io/archive.key','-o','/tmp/e1-omv-archive.key')
-    cmd('gpg','--dearmor','--yes','--output','/usr/share/keyrings/openmediavault-archive-keyring.gpg','/tmp/e1-omv-archive.key')
-    Path('/etc/apt/sources.list.d/openmediavault.list').write_text('deb [signed-by=/usr/share/keyrings/openmediavault-archive-keyring.gpg] https://packages.openmediavault.io/ synchrony main\n')
-    cmd('apt-get','update');phase('Installing the packages')
-    # Without this option dpkg waits for the slow flash memory after every file. One sync at the end does the same, and MARK covers a power cut.
-    cmd('apt-get','-y','--no-install-recommends','--option','Acquire::Retries=3',*KEEP,'--option','DPkg::Options::=--force-unsafe-io','install','psmisc','openmediavault')
+    with no_initrd(),services_later(cmd) as quick:
+        if MARK.exists():
+            # The power went off during an earlier attempt: finish what dpkg had started, and replace files that were not written completely.
+            phase('Repairing the interrupted installation');cmd('dpkg','--configure','-a','--force-confdef','--force-confold')
+            files=damaged(subprocess.run(['dpkg','--verify'],capture_output=True,text=True).stdout)
+            owners=sorted({l.split(':')[0] for f in files for l in subprocess.run(['dpkg-query','-S',f],capture_output=True,text=True).stdout.splitlines() if not l.startswith('diversion ')})
+            if owners:cmd('apt-get','update');cmd('apt-get','-y',*KEEP,'--reinstall','install',*owners)
+        MARK.touch();os.sync();phase('Reading the package lists')
+        cmd('curl','-fsSL','--retry','3','https://packages.openmediavault.io/archive.key','-o','/tmp/e1-omv-archive.key')
+        cmd('gpg','--dearmor','--yes','--output','/usr/share/keyrings/openmediavault-archive-keyring.gpg','/tmp/e1-omv-archive.key')
+        Path('/etc/apt/sources.list.d/openmediavault.list').write_text('deb [signed-by=/usr/share/keyrings/openmediavault-archive-keyring.gpg] https://packages.openmediavault.io/ synchrony main\n')
+        cmd('apt-get','update');phase('Installing the packages')
+        # Without this option dpkg waits for the slow flash memory after every file. One sync at the end does the same, and MARK covers a power cut.
+        cmd('apt-get','-y','--no-install-recommends','--option','Acquire::Retries=3',*KEEP,*quick,'--option','DPkg::Options::=--force-unsafe-io','install','psmisc','openmediavault')
     os.sync();MARK.unlink()
 def main():
     import pwd # exists on Linux only; the tests also load this file on Windows
@@ -83,7 +127,8 @@ def main():
         copy=home/'LINCSTATION-README.md';shutil.copy2(guide,copy);copy.chmod(0o644);os.chown(copy,u.pw_uid,u.pw_gid)
     phase('Installing the latest updates')
     # OMV adds package sources while it configures itself. Its Updates page shows an error until the lists are read again.
-    cmd('apt-get','update');cmd('apt-get','-y',*KEEP,'upgrade')
+    cmd('apt-get','update')
+    with no_initrd():cmd('apt-get','-y',*KEEP,'upgrade')
     cmd('omv-rpc','-u','admin','Apt','enumerateUpgraded',stdout=subprocess.DEVNULL)
     cmd('systemctl','is-active','--quiet','ssh','nginx','openmediavault-engined','lincstation-boot-success')
     require(not run('dpkg','--audit'),'Package audit requires attention')

@@ -19,3 +19,9 @@ FAN_PROFILE=balanced
 FAN_QUIET=25
 FAN_MEDIUM=45
 FAN_FULL=55
+
+# Hard drives: from these temperatures of the hottest drive, the fan runs at least at the medium or full step.
+# Checked every minute; sleeping drives are left asleep. FAN_DRIVES=no switches this off.
+FAN_DRIVES=yes
+FAN_DRIVE_MEDIUM=45
+FAN_DRIVE_FULL=50

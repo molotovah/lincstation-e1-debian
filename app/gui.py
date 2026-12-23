@@ -11,9 +11,9 @@ HOME='https://github.com/molotovah/lincstation-e1-debian'
 SUPPORT=[dict(name='PayPal',url='https://paypal.me/molotovah'),dict(name='Patreon',url='https://www.patreon.com/molotovah')]
 UI=Path(__file__).resolve().parent/'ui'
 TASKS=[
-    dict(key='backup',title='Back up LincOS',text='Makes a copy of the NAS system on this PC. Nothing is erased.',time='About 45 min'),
-    dict(key='install',title='Install OpenMediaVault',text='Makes a backup first if there is none, then replaces LincOS.',time='About 1 h 15'),
-    dict(key='restore',title='Go back to LincOS',text='Puts LincOS back from your backup. OpenMediaVault is erased.',time='About 40 min')]
+    dict(key='backup',title='Back up LincOS',text='Makes a copy of the NAS system on this PC. Nothing is erased.',time='About 25 min'),
+    dict(key='install',title='Install OpenMediaVault',text='Makes a backup first if there is none, then replaces LincOS.',time='About 40 min'),
+    dict(key='restore',title='Go back to LincOS',text='Puts LincOS back from your backup. OpenMediaVault is erased.',time='About 30 min')]
 CREDITS=[dict(name=n,text=t,url=u) for n,t,u in (
     ('bourbonicfisky','Made Debian run on the LincStation E1 first.','https://github.com/bourbonicfisky/lincstation-e1-debian'),
     ('OpenMediaVault','The NAS system installed by the assistant.','https://www.openmediavault.org'),
@@ -45,7 +45,7 @@ class Bridge(QObject):
     shown(vars(),bool,show=True,still=False,dark=False,running=False,leaving=False,hasBackup=False,needPassword=True,ok=True)
     shown(vars(),float,share=0.0,fraction=-1.0)
     shown(vars(),int,stepCount=0)
-    shown(vars(),'QVariantList',tasks=TASKS,credits=CREDITS,support=SUPPORT,points=[],steps=[],chart=[],values=[],disks=[])
+    shown(vars(),'QVariantList',tasks=TASKS,credits=CREDITS,support=SUPPORT,points=[],steps=[],chart=[],notes=[],values=[],disks=[])
     shown(vars(),'QVariantMap',nasMap={})
     shown(vars(),str,flow='',version='',page='home',home=HOME,licences=HOME+'/blob/main/THIRD-PARTY.md',folder='',lastCopy='',search='looking',count='',heading='',note='',detail='',warning='',spent='0:00',left='-',speed='-',chartNote='',message='',link='',question='',questionTitle='',questionText='')
     def __init__(self,engine,version,folder):
@@ -65,7 +65,7 @@ class Bridge(QObject):
     def closeCredits(self):self.page=self.before
     @Slot(str)
     def choose(self,task):
-        self.task=task;points=['The NAS is switched on and connected to your internet box with a network cable.','This PC is plugged into the mains and connected to the same internet box.','Nobody is using the NAS. Its files will be unavailable for a while.','You can reach the power cable of the NAS.']
+        self.task=task;points=['The NAS is switched on and connected to your internet box with a network cable.','This PC is plugged into the mains and connected to the same internet box. If it is a laptop, keep it open.','Nobody is using the NAS. Its files will be unavailable for a while.','You can reach the power cable of the NAS.']
         self.points=points+([] if task=='restore' else ['This PC has at least 30 GB of free space.']);self.page='before'
     @Slot()
     def connectPage(self):
@@ -151,9 +151,10 @@ class Bridge(QObject):
         if self.track.starts:self.track.learn();self.remember()
         self.end();lines=result['text'].split('\n');disks=[l for l in lines if l.startswith('Disk /dev/')]
         self.disks=[dict(text=l,bad='WARNING' in l) for l in disks];self.message='\n'.join(l for l in lines if l not in disks and l!='Health of your disks:').replace('\n\n\n','\n\n').replace('\n\n\n','\n\n').strip()
+        self.message,*rest=self.message.split('\n\n');self.notes=[dict(text=n,bad='could NOT' in n) for n in rest if n.strip()]
         self.values=[dict(name=k,value=v) for k,v in result.get('copy',{}).items()];self.link,self.target=result.get('open') or ('','');self.ok=True;self.page='result'
     def on_failed(self,text):
-        self.end();self.disks=[];self.values=[];self.link='';self.ok=False
+        self.end();self.disks=[];self.notes=[];self.values=[];self.link='';self.ok=False
         self.message=text+'\n\nLeave the NAS as it is, then choose the same task again: the assistant continues the work.\n\nIf it stops again at the same place, use Report a problem. It opens a GitHub page with a description of the problem, without your passwords, addresses and serial numbers. The page is public: read it before you send it.';self.page='result'
     def refresh(self):
         """Twice per second: times, speeds, steps and chart."""

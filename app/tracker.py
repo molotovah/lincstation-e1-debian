@@ -1,8 +1,8 @@
 """Times, speeds and overall progress of a task. No window here, so that tests can check the numbers."""
 import time
 # Minutes measured on the test NAS, for steps that this PC has not done yet.
-USUAL={'Reading LincOS':1,'Preparing Linux':2,'Starting the recovery system':1.2,'Copying LincOS to this PC':29,'Starting LincOS again':3,'Preparing the safety net':1.3,'Writing Linux to the NAS':4,
-    'Installing OpenMediaVault':15,'Checking the backup':4,'Writing LincOS to the NAS':14,'Starting LincOS':3,'Finishing':2,'Copying the backup':4,'Saving your settings':.1,'Putting your settings back':2}
+USUAL={'Reading LincOS':1.5,'Preparing Linux':2,'Starting the recovery system':1.7,'Copying LincOS to this PC':14,'Starting LincOS again':3,'Preparing the safety net':1.3,'Writing Linux to the NAS':2,
+    'Installing OpenMediaVault':13,'Checking the backup':1.5,'Writing LincOS to the NAS':14,'Starting LincOS':3,'Finishing':2,'Copying the backup':4,'Saving your settings':.1,'Putting your settings back':3}
 MARKS=20 # points kept of the progress curve of a transfer
 def clock_text(seconds):
     s=int(max(seconds,0));return f'{s//3600}:{s//60%60:02}:{s%60:02}' if s>=3600 else f'{s//60}:{s%60:02}'

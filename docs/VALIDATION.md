@@ -13,7 +13,8 @@
 | | Part | Unit | Result |
 | :-: | --- | :-: | --- |
 | ✅ | [The three tasks](#the-assistant) | 2 | Backup, installation and return to LincOS |
-| 🟡 | [The new window](#the-assistant) | 2 | Passes with a simulated NAS, no task on a real one yet |
+| ✅ | [The new window](#the-assistant) | 2 | Return to LincOS and installation on a real NAS, from Windows |
+| ✅ | [OpenMediaVault settings put back](#the-assistant) | 2 | After a return to LincOS and a new installation |
 | ✅ | [Processor, memory, disk bays](#hardware-check) | 2 | No error |
 | ✅ | [USB ports](#usb-ports) | 2 | Reading and writing on all three, and a wireless keyboard |
 | ✅ | [Wi-Fi](#wi-fi) | 1, 2 | 2.4 and 5 GHz. [Speed fixed](WIFI.md) in v1.0.2 |
@@ -21,7 +22,7 @@
 | 🟡 | [Bluetooth](#bluetooth) | 2 | Pairing and sound, with extra software |
 | 🟡 | [HDMI](#hdmi-picture-and-sound) | 2 | Up to 4K at 30 Hz, with stereo sound |
 | 🟡 | [Video decoding](#hardware-video-decoding) | 1, 2 | H.264 in 1080p at 30 fps. No H.265 |
-| ✅ | [Fan](#fan) | 1, 2 | Three profiles |
+| ✅ | [Fan](#fan) | 1, 2 | Three profiles, and faster when a hard disk is hot |
 | ✅ | [Front lights](#front-lights) | 2 | Network light, and one light for each disk |
 | ✅ | [Power button, power cut](#power) | 2 | Clean shutdown, automatic restart |
 | ✅ | [Start at a set time](#wake-up-and-standby) | 2 | The clock starts the NAS |
@@ -31,7 +32,7 @@
 
 | Area | ❔ |
 | --- | --- |
-| **Installation** | Putting the OpenMediaVault settings back on a real NAS · interrupting a task on a real NAS · the new window and the Linux program on a real NAS · installing the images of v1.0.2 or newer |
+| **Installation** | Interrupting a task on purpose on a real NAS · the Linux program on a real NAS · the [newest speed changes](#how-long-it-takes) |
 | **System** | Linux newer than 6.12.113 · other LincOS versions · other E1 board revisions · repair through Rockchip maskrom mode, if both boot slots are lost |
 | **Disks and USB** | NVMe disks · other USB devices than a stick and a keyboard |
 | **Network** | 2.5 Gbit/s on unit 2: its network runs at 1 Gbit/s |
@@ -54,7 +55,12 @@
 | ✅ | `Install OpenMediaVault`, with a backup | beta.5, first Windows window | Passed | 18 min |
 | ✅ | `--cli copy`, 6.4 GB to a network folder | beta.2, Windows program | Copied and checked | 2 min |
 
-The versions are v1.0.0 betas. The first three tasks ran one after the other from a Linux PC, without a power cycle.
+| ✅ | `Go back to LincOS`, settings saved first | v1.1.0-beta.1, new window | LincOS fully back. The assistant stopped in the last step, see below | about 30 min |
+| ✅ | `Install OpenMediaVault`, with a new backup and the settings | after v1.1.0-beta.4, new window | Shared folders, user, network and tasks came back | 37 min |
+
+The last two ran on 2026-12-23, one after the other, without a power cycle. At the end of the return, LincOS restarted its network and the assistant lost the connection. Starting the task again finished it in 36 seconds. The assistant now connects again by itself; this was tested with the simulated NAS only.
+
+The other versions are v1.0.0 betas. The first three tasks ran one after the other from a Linux PC, without a power cycle.
 
 **Simulated NAS:**
 
@@ -65,21 +71,46 @@ The versions are v1.0.0 betas. The first three tasks ran one after the other fro
 | ✅ | The new Qt window, with real mouse clicks, on Linux | The three tasks passed with the real engine |
 
 > [!NOTE]
-> **The new window has not run a task on a real NAS yet.** On Windows, v1.0.0-beta.7 found the real NAS, but no task was started. The Linux program has not been tried on a desktop PC.
+> The Linux program has not been tried on a desktop PC.
 
-**Disk monitoring** was applied twice in a row to the installed OpenMediaVault: both disks are watched, with one weekly test each. It has not run as part of a full installation yet.
+**Disk monitoring** was applied twice in a row to the installed OpenMediaVault: both disks are watched, with one weekly test each.
 
 **OpenMediaVault settings**, saved before a return to LincOS and put back after a new installation (2026-12-23, not in v1.0.4):
 
 | | Test | Result |
 | :-: | --- | --- |
 | ✅ | Saving, on unit 2 | Shared folders, users, network and tasks were in the copy. The NAS was only read |
+| ✅ | Putting them back, on unit 2 | Four shared folders, a user, cable and Wi-Fi came back in 2 min 45 s |
 | ✅ | Putting them back, on OMV 8.9.4-1 in a container on a PC | Four shared folders, a user with the same passwords, SMB, mounts and tasks came back |
 | ✅ | Settings of another NAS, or a missing disk | Refused, nothing changed |
 | ✅ | A provoked failure of SMB | The previous settings came back, and the new user was removed |
 | ✅ | Interruptions, on the simulated NAS | Finished correctly each time |
 
 In the container, `cpupower` and `smartmontools` could not start, because it has no such hardware. The assistant reports such parts and keeps the rest.
+
+### How long it takes
+
+Unit 2, internal memory of 62.5 GB, Windows PC on a network cable at 1 Gbit/s. "Before" is what the assistant took up to v1.0.4.
+
+| Step | Before | 2026-12-23 | Why it is faster |
+| --- | ---: | ---: | --- |
+| Copy of LincOS to the PC, and its check | 29 min | **14 min** | The four cores of the NAS compress; reading does not wait for them |
+| Preparing and starting the recovery system | 3 min | **2 min** | |
+| Writing Linux | 4 min | **2 min** | |
+| Installing OpenMediaVault | 15 min | **13 min** | One reading of the package lists, fewer waits for the internal memory |
+| Putting the settings back | | 3 min | New |
+| **Whole installation, with the backup** | | **37 min** | |
+
+**Changed after these measurements**, and not yet run on a real NAS:
+
+| Change | Reason, measured on the NAS | Result on a PC |
+| --- | --- | --- |
+| Services start once, after all packages | systemd read its files again 166 times, for 1.25 s each. One service took 90 s to stop | Packages in 95 s instead of 201 s, in a container |
+| The start-up file that the E1 does not use is not built | 40 s in the last updates alone | Included above |
+| Data that is compressed already is copied as it is | The processor was the limit: four cores at 99 %, memory busy 25 % | 1,394 MB/s instead of 81 MB/s for such data |
+| LincOS is read back once after writing, not twice | Each reading of the internal memory runs at 88 MB/s | |
+
+A power cut while packages are installed was tried in the container: programs were stopped and one file emptied. The next run repaired it, with no damaged file left.
 
 <details>
 <summary><b>Details: the command-line version that came before</b></summary>
@@ -316,6 +347,15 @@ H.265, VP9 and 4K H.264 need the other decoder of the RK3568, called VDPU346. So
 | `performance` | 25 / 35 / 45 °C | The original curve, with a faster fan |
 
 These temperatures are those of the processor. All measurements were made idle.
+
+**Hard disks**, after v1.0.4: the fan also runs at the medium step from 45 °C, and at the full step from 50 °C, for the hottest disk. A step ends 3 °C lower than it starts. Sleeping disks are not woken up. Checked on unit 2 with lower limits, disks at 35 and 39 °C:
+
+| Limits (medium / full) | Step | Fan |
+| --- | --- | ---: |
+| 45 / 50 °C, the default | Normal | 850 RPM |
+| 38 / 60 °C | Medium | 2,228 RPM |
+| 38 / 39 °C | Full | 2,756 RPM |
+| 41 / 50 °C, just after full | Medium, as expected | 2,197 RPM |
 
 <details>
 <summary><b>Details: measurements and checks on unit 1</b></summary>

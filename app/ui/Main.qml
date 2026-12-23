@@ -357,25 +357,38 @@ ApplicationWindow {
                 Column { Layout.fillWidth: true
                     Title { text: app.ok ? "Finished" : "The assistant stopped" }
                     Txt { visible: app.ok; text: "Total time: " + app.spent; color: win.c.faint; font.pixelSize: 14 } } }
-            ScrollView { id: scroll; anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: actions.top; topMargin: 20; bottomMargin: 20 } contentWidth: availableWidth; clip: true
-                ColumnLayout { width: scroll.availableWidth; spacing: 14
-                    Txt { Layout.fillWidth: true; Layout.maximumWidth: 760; text: app.message; color: win.c.soft }
+            ScrollView { id: scroll; anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: actions.top; topMargin: 16; bottomMargin: 16 } contentWidth: availableWidth; clip: true
+                ColumnLayout { width: scroll.availableWidth; spacing: 12
+                    Txt { Layout.fillWidth: true; text: app.message; color: win.c.soft }
+                    Repeater { model: app.notes.filter(n => n.bad)
+                        Card { required property var modelData; Layout.fillWidth: true; implicitHeight: alarm.implicitHeight + 26; color: win.c.dangerTint
+                            RowLayout { id: alarm; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 20 } spacing: 14
+                                Icon { name: "alert"; tone: win.c.danger; size: 21 }
+                                Txt { Layout.fillWidth: true; text: modelData.text; font.pixelSize: 14 } } } }
                     RowLayout { Layout.fillWidth: true; spacing: 14; visible: app.values.length > 0
                         Repeater { model: app.values
-                            Card { required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: 84
+                            Card { required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: 74
                                 RowLayout { anchors.fill: parent; anchors.leftMargin: 22; anchors.rightMargin: 10
                                     Column { Layout.fillWidth: true; spacing: 2
                                         Txt { text: modelData.name; color: win.c.faint; font.pixelSize: 13 }
                                         Txt { text: modelData.value; font.pixelSize: 19; font.weight: Font.DemiBold } }
                                     Btn { kind: "quiet"; glyph: done.running ? "check" : "copy"; text: done.running ? "Copied" : "Copy"; onClicked: { app.clip(modelData.value); done.restart() } Timer { id: done; interval: 1600 } } } } } }
-                    Txt { visible: app.disks.length > 0; text: "Health of your disks"; font.weight: Font.DemiBold; Layout.topMargin: 8 }
+                    Txt { visible: app.disks.length > 0; text: "Health of your disks"; font.weight: Font.DemiBold; Layout.topMargin: 4 }
                     Repeater { model: app.disks
-                        Card { required property var modelData; Layout.fillWidth: true; implicitHeight: disk.implicitHeight + 26; color: modelData.bad ? win.c.dangerTint : win.c.card
+                        Card { required property var modelData; Layout.fillWidth: true; implicitHeight: disk.implicitHeight + 20; color: modelData.bad ? win.c.dangerTint : win.c.card
                             RowLayout { id: disk; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 20 } spacing: 14
                                 Icon { name: modelData.bad ? "alert" : "check"; tone: modelData.bad ? win.c.danger : win.c.accent; size: 21 }
                                 Txt { Layout.fillWidth: true; text: modelData.text; font.pixelSize: 14 } } } }
+                    ColumnLayout { Layout.fillWidth: true; Layout.topMargin: 4; spacing: 4
+                        Repeater { model: app.notes.filter(n => !n.bad)
+                            RowLayout { required property var modelData; Layout.fillWidth: true; spacing: 10
+                                Rectangle { width: 5; height: 5; radius: 2.5; color: win.c.accent; Layout.alignment: Qt.AlignTop; Layout.topMargin: 9 }
+                                Txt { Layout.fillWidth: true; text: modelData.text; font.pixelSize: 14; color: win.c.soft } } } }
                 }
             }
+            // More text below: fade the edge, so that it does not look cut.
+            Rectangle { anchors { left: scroll.left; right: scroll.right; bottom: scroll.bottom } height: 44; visible: scroll.contentHeight - scroll.contentItem.contentY > scroll.height + 2
+                gradient: Gradient { GradientStop { position: 0; color: Qt.alpha(win.c.back, 0) } GradientStop { position: 1; color: win.c.back } } }
             Row { id: actions; anchors.bottom: parent.bottom; spacing: 12
                 Btn { visible: app.link !== ""; text: app.link; onClicked: app.openLink() }
                 Btn { visible: app.ok && app.hasBackup; kind: app.link === "" ? "main" : "soft"; glyph: "copy"; text: "Copy the backup"; onClicked: pickCopy.open() }

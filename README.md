@@ -59,12 +59,12 @@ You need only this one file. The assistant downloads the rest by itself.
 | | I want to… | Time | What is erased |
 | :-: | --- | --- | --- |
 | **1** | [Get ready](#1-get-ready) (always first) | 10 min | Nothing |
-| **2** | [Back up LincOS](#2-back-up-lincos) | about 45 min | Nothing |
-| **3** | [Install OpenMediaVault](#3-install-openmediavault) | about 30 min, plus the backup | LincOS |
-| **4** | [Go back to LincOS](#4-go-back-to-lincos) | about 40 min | OpenMediaVault |
+| **2** | [Back up LincOS](#2-back-up-lincos) | about 25 min | Nothing |
+| **3** | [Install OpenMediaVault](#3-install-openmediavault) | about 40 min, with its backup | LincOS |
+| **4** | [Go back to LincOS](#4-go-back-to-lincos) | about 30 min | OpenMediaVault |
 | **?** | [Solve a problem](#problems) | | |
 
-The assistant never writes to your hard disks.
+The assistant never writes to your hard disks. It keeps the PC awake while it works, but keep a laptop open. The times were [measured on a real NAS](docs/VALIDATION.md#how-long-it-takes).
 
 ---
 
@@ -171,7 +171,7 @@ This password gives full control of the NAS. Do not share it.
 | --- | --- |
 | Security updates install by themselves | Create your shared folders and users, with the [official guide](https://docs.openmediavault.org/en/stable/) |
 | The health of the disks present is watched, with a short test every Sunday | If a disk shows **WARNING** on the last page, replace it |
-| The fan and the front lights work | Set your internet box to always give the NAS the same address ("DHCP reservation" or "static lease") |
+| The front lights work, and the fan follows the processor and the hard disks | Set your internet box to always give the NAS the same address ("DHCP reservation" or "static lease") |
 
 > [!WARNING]
 > Do not open the NAS to the internet. Its Linux kernel, the heart of the system, stays at the version tested on the E1 and gets no security fixes.

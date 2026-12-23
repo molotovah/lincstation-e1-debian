@@ -52,6 +52,7 @@ def build(out,version):
     put('etc/systemd/system/lincstation-boot-success.service',(BASE/'templates/lincstation-boot-success.service').read_text())
     put('usr/local/sbin/lincstation-fan',(BASE/'templates/lincstation-fan').read_text(),0o755)
     put('etc/systemd/system/lincstation-fan.service',(BASE/'templates/lincstation-fan.service').read_text())
+    for unit in ('lincstation-fan-drives.service','lincstation-fan-drives.timer'):put('etc/systemd/system/'+unit,(BASE/'templates'/unit).read_text())
     put('etc/default/lincstation-fan',(BASE/'templates/lincstation-fan.default').read_text())
     # Standby freezes the E1 with this kernel. This blocks the sleep key of a keyboard and the standby modes of OpenMediaVault.
     put('etc/systemd/sleep.conf.d/50-lincstation.conf','[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowHybridSleep=no\nAllowSuspendThenHibernate=no\n')
@@ -67,7 +68,7 @@ def build(out,version):
     for name in ('lincstation-disks.service','lincstation-leds.service','lincstation-wifi.service','lincstation-wifi-roam.service','lincstation-wifi-roam.timer'):put('etc/systemd/system/'+name,(BASE/'templates'/name).read_text())
     put('usr/local/bin/lincstation-help',(BASE/'templates/lincstation-help').read_text(),0o755)
     put('etc/update-motd.d/90-lincstation',(BASE/'templates/lincstation-motd').read_text(),0o755)
-    chroot('systemctl','enable','ssh','systemd-networkd','systemd-resolved','systemd-timesyncd','lincstation-boot-success','lincstation-fan','lincstation-disks','lincstation-leds','lincstation-wifi','lincstation-wifi-roam.timer','lincstation-net')
+    chroot('systemctl','enable','ssh','systemd-networkd','systemd-resolved','systemd-timesyncd','lincstation-boot-success','lincstation-fan','lincstation-fan-drives.timer','lincstation-disks','lincstation-leds','lincstation-wifi','lincstation-wifi-roam.timer','lincstation-net')
     (root/'run/sshd').mkdir(exist_ok=True)
     # Check the SSH configuration, then remove the host keys: the app gives every NAS its own.
     chroot('ssh-keygen','-A');chroot('/usr/sbin/sshd','-t')

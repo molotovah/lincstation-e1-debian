@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the drive temperatures every minute for the fan
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

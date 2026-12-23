@@ -25,7 +25,7 @@ class Window(unittest.TestCase):
         # Trying to close, then keeping the work, must bring the first question back.
         window=qml.rootObjects()[0];self.assertFalse(window.close());self.assertTrue(window.isVisible());self.assertEqual(app.question,'leave');app.answer(False);self.assertEqual((app.question,answers),('erase',[]))
         app.answer(True);until(lambda:app.page=='result');self.assertEqual(answers,[('192.168.1.50','secret',True)])
-        self.assertEqual((app.ok,app.running,app.message,app.link,app.values,len(app.disks)),(True,False,'Ready.\n\nBye.','Open',[dict(name='User',value='admin')],1));self.assertTrue(app.disks[0]['bad'])
+        self.assertEqual((app.ok,app.running,app.message,app.notes,app.link,app.values,len(app.disks)),(True,False,'Ready.',[dict(text='Bye.',bad=False)],'Open',[dict(name='User',value='admin')],1));self.assertTrue(app.disks[0]['bad'])
         app.go('home');app.choose('backup');app.start('x','');until(lambda:app.page=='result');self.assertFalse(app.ok);self.assertTrue(app.message.startswith('No NAS'));opened=[];app.open=opened.append;app.report();self.assertIn('/issues/new?title=Stopped%3A+No+NAS',opened[0]);self.assertEqual(problems,[])
 def visible(item):
     for child in item.childItems():

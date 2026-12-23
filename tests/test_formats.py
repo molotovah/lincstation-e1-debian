@@ -81,11 +81,25 @@ class Formats(unittest.TestCase):
             with self.assertRaises(RuntimeError):lib.sha_ahead(n,len(data)+512)
             with patch.object(lib.os,'readv',side_effect=OSError('bad sector')),self.assertRaises(OSError):lib.sha_ahead(n,len(data))
         finally:os.close(n)
+    def test_services_after_packages(self):
+        import finish_omv as f
+        from unittest import mock
+        self.assertEqual(f.service_names('nginx.service cron\nnginx.service\nx.timer\n'),['nginx.service','cron.service','x.timer'])
+        with tempfile.TemporaryDirectory() as d:
+            d=Path(d);conf=d/'initrd.conf';conf.write_text('# x\nupdate_initramfs=yes\n');done=[];ran=[]
+            answer=lambda a,**k:(ran.append(a),mock.Mock(stdout={'nfs-other.service':'nfs.service'}.get(a[-1],a[-1]) if 'show' in a else 'disabled' if 'nfs.service' in a else 'enabled'))[1]
+            with mock.patch.multiple(f,FAST=d/'fast',POLICY=d/'policy',INITRD=conf),mock.patch.object(f.subprocess,'run',answer),mock.patch('builtins.print'):
+                with self.assertRaises(OSError),f.no_initrd(),f.services_later(lambda *a:done.append(a)):
+                    self.assertIn('=no',conf.read_text());self.assertIn('e1-fast',f.POLICY.read_text());(f.FAST/'later').write_text('nginx.service\n');raise OSError
+                self.assertFalse(f.POLICY.exists());self.assertIn('=yes',conf.read_text());self.assertEqual(done,[]) # nothing blocked after an error, and the list is kept
+                with f.services_later(lambda *a:done.append(a)):
+                    with open(f.FAST/'later','a') as later:later.write('nfs-other.service\ncron.service\n')
+                self.assertEqual(ran[-1],['systemctl','restart','nginx.service','cron.service']);self.assertFalse(f.FAST.exists())
     def test_damaged_packages(self):
         import finish_omv;self.assertEqual(finish_omv.damaged('??5?????? c /etc/a.conf\n??5??????   /usr/bin/curl\nmissing     /usr/share/doc/x\n??5??????   /var/x\n'),['/usr/bin/curl'])
     def test_tracker(self):
         now=[0.0];t=tracker.Tracker(lambda:now[0]);t.plan(['Reading LincOS','Copying LincOS to this PC','Starting LincOS again']);t.step(1,3,'Reading LincOS');now[0]=60
-        t.step(2,3,'Copying LincOS to this PC');self.assertEqual(t.lengths,[60]);self.assertEqual(t.left(),32*60);shares=[]
+        t.step(2,3,'Copying LincOS to this PC');self.assertEqual(t.lengths,[60]);self.assertEqual(t.left(),60*(tracker.USUAL['Copying LincOS to this PC']+tracker.USUAL['Starting LincOS again']));shares=[]
         for second in range(1,1001):
             now[0]+=1;t.transfer('Copying',second*20*10**6,60*10**9);shares.append(t.overall())
         self.assertAlmostEqual(t.speed(5),20e6);self.assertAlmostEqual(t.average(),20e6);self.assertEqual(shares,sorted(shares))

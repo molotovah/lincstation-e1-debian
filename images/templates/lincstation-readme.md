@@ -12,7 +12,7 @@ Open this guide any time with `lincstation-help`. It's also at `~/LINCSTATION-RE
 
 ## Fan
 
-The fan follows the CPU temperature. It has three profiles:
+The fan follows the CPU temperature, and speeds up when a hard drive reaches 45 °C (medium) or 50 °C (full). It has three profiles:
 
 | Profile | Fan |
 | --- | --- |
@@ -25,7 +25,7 @@ lincstation-fan status                 # profile, temperatures and fan speed (su
 sudo lincstation-fan performance       # or quiet / balanced; saved for future boots
 ```
 
-For your own curve, edit `/etc/default/lincstation-fan`. Set `FAN_PROFILE=custom` and the three temperatures, then run `sudo systemctl restart lincstation-fan`. Keep the drives under about 45 °C.
+For your own curve, edit `/etc/default/lincstation-fan`. Set `FAN_PROFILE=custom` and the three temperatures, then run `sudo systemctl restart lincstation-fan`. The drive temperatures are in the same file (`FAN_DRIVE_MEDIUM`, `FAN_DRIVE_FULL`; `FAN_DRIVES=no` switches them off).
 
 ## Wi-Fi and Bluetooth
 

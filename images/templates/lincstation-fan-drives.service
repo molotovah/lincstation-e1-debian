@@ -1,0 +1,9 @@
+[Unit]
+Description=Adjust the LincStation E1 fan to the drive temperatures
+After=lincstation-fan.service
+ConditionPathExists=/sys/class/thermal
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lincstation-fan drives
+LogLevelMax=notice

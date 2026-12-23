@@ -4,8 +4,10 @@
 #   lincstation-fan                         apply the profile in /etc/default/lincstation-fan (run at boot)
 #   lincstation-fan quiet|balanced|performance|custom   switch profile, save it, and apply
 #   lincstation-fan status                  show profile, trips, temperatures and fan speed
+#   lincstation-fan drives                  speed the fan up when a hard drive is hot (run every minute by lincstation-fan-drives.timer)
 set -eu
 CONFIG=/etc/default/lincstation-fan
+STATE=/run/lincstation-fan-drives
 
 zone=
 for z in /sys/class/thermal/thermal_zone*; do
@@ -23,7 +25,7 @@ fan_trips() {
 }
 
 load_config() {
-    FAN_PROFILE=; FAN_QUIET=25; FAN_MEDIUM=45; FAN_FULL=55
+    FAN_PROFILE=; FAN_QUIET=25; FAN_MEDIUM=45; FAN_FULL=55; FAN_DRIVES=yes; FAN_DRIVE_MEDIUM=45; FAN_DRIVE_FULL=50
     [ -r "$CONFIG" ] && . "$CONFIG"
     # Older configs had only the three temperatures; treat them as custom.
     [ -n "$FAN_PROFILE" ] || FAN_PROFILE=custom
@@ -34,6 +36,7 @@ status)
     load_config
     set -- $(fan_trips)
     echo "profile:  $FAN_PROFILE"
+    [ "$FAN_DRIVES" = yes ] && echo "drives:   medium from $FAN_DRIVE_MEDIUM C, full from $FAN_DRIVE_FULL C; now $(cat "$STATE" 2>/dev/null || echo normal)"
     echo "trips:    quiet above $(($(cat "$zone/trip_point_$1_temp") / 1000)) C, medium above $(($(cat "$zone/trip_point_$2_temp") / 1000)) C, full above $(($(cat "$zone/trip_point_$3_temp") / 1000)) C"
     echo "CPU:      $(($(cat "$zone/temp") / 1000)) C"
     [ -n "$fan" ] && echo "fan:      pwm $(cat "$fan/pwm1")/255, $(cat "$fan/fan1_input") RPM"
@@ -50,8 +53,40 @@ quiet|balanced|performance|custom)
     else
         echo "FAN_PROFILE=$1" >> "$CONFIG"
     fi;;
+drives)
+    load_config
+    old=$(cat "$STATE" 2>/dev/null || echo normal); hot=0; new=normal
+    if [ "$FAN_DRIVES" = yes ] && command -v smartctl >/dev/null; then
+        for v in "$FAN_DRIVE_MEDIUM" "$FAN_DRIVE_FULL"; do
+            case "$v" in ''|*[!0-9]*) echo "lincstation-fan: temperatures must be whole degrees Celsius" >&2; exit 1;; esac
+        done
+        for d in /dev/sd?; do
+            [ -b "$d" ] || continue
+            # -n standby: a sleeping drive is left asleep, and counts as cool.
+            t=$(smartctl -n standby -A "$d" | awk '$1==194{print $10; exit}') || t=
+            case "$t" in ''|*[!0-9]*) continue;; esac
+            [ "$t" -gt "$hot" ] && hot=$t
+        done
+        # A faster step ends only 3 C lower than it starts, so that the fan does not go up and down all the time.
+        if [ "$hot" -ge "$FAN_DRIVE_FULL" ] || { [ "$old" = full ] && [ "$hot" -gt $((FAN_DRIVE_FULL - 3)) ]; }; then new=full
+        elif [ "$hot" -ge "$FAN_DRIVE_MEDIUM" ] || { [ "$old" != normal ] && [ "$hot" -gt $((FAN_DRIVE_MEDIUM - 3)) ]; }; then new=medium
+        fi
+    fi
+    [ "$new" = normal ] && [ "$old" = normal ] && exit 0
+    # Start from the profile, so that a hot CPU still gets the full step.
+    "$0" apply >/dev/null
+    if [ "$new" != normal ]; then
+        # The kernel knows the CPU temperature only. Lower the start of the steps, and it picks the faster one.
+        set -- $(fan_trips)
+        [ $# -eq 3 ] || { echo "lincstation-fan: expected 3 active fan trips" >&2; exit 1; }
+        echo 20000 > "$zone/trip_point_$1_temp"; echo 21000 > "$zone/trip_point_$2_temp"
+        [ "$new" = full ] && echo 22000 > "$zone/trip_point_$3_temp"
+    fi
+    echo "$new" > "$STATE"
+    [ "$new" = "$old" ] || logger -t lincstation-fan "hottest drive $hot C: fan $old -> $new"
+    exit 0;;
 apply) ;;
-*) echo "usage: lincstation-fan [quiet|balanced|performance|custom|status]" >&2; exit 2;;
+*) echo "usage: lincstation-fan [quiet|balanced|performance|custom|status|drives]" >&2; exit 2;;
 esac
 
 load_config
