@@ -26,6 +26,32 @@ class Window(unittest.TestCase):
         app.answer(True);until(lambda:app.page=='result');self.assertEqual(answers,[('192.168.1.50','secret',True)])
         self.assertEqual((app.ok,app.running,app.message,app.link,app.values,len(app.disks)),(True,False,'Ready.\n\nBye.','Open',[dict(name='User',value='admin')],1));self.assertTrue(app.disks[0]['bad'])
         app.go('home');app.choose('backup');app.start('x','');until(lambda:app.page=='result');self.assertFalse(app.ok);self.assertTrue(app.message.startswith('No NAS'));self.assertEqual(problems,[])
+def visible(item):
+    for child in item.childItems():
+        if child.isVisible() and child.width()>0 and child.height()>0:yield child;yield from visible(child)
+def level(item):
+    """The height at which the eye sees a part: the middle of the capitals for one line of text, the middle of the box for the rest."""
+    top=item.mapToScene(item.boundingRect().topLeft()).y();lines=item.property('lineCount')
+    if lines is None or item.property('font') is None:return top+item.height()/2 if item.metaObject().className().startswith(('Icon','QQuickRectangle','Btn')) else None
+    return top+item.property('baselineOffset')-.3636*item.property('font').pixelSize() if lines==1 and item.property('text') else None
+class Alignment(unittest.TestCase):
+    def test_rows_are_level(self):
+        import queue
+        from PySide6.QtQuick import QQuickWindow # Gives the window its contentItem function.
+        gui.keep_awake=lambda on:None;qt,app,qml,problems=gui.create(Engine,'v1.0',Path('somewhere'),still=True);window=qml.rootObjects()[0];wrong=[];checked=0
+        def check(page):
+            nonlocal checked
+            end=time.time()+.3
+            while time.time()<end:qt.processEvents();time.sleep(.005)
+            for row in visible(window.contentItem()):
+                if row.metaObject().className().startswith('QQuickRow'):
+                    seen=[(level(i),str(i.property('text') or i.metaObject().className())) for i in row.childItems() if i.isVisible() and i.width()>0 and i.height()>0];seen=[s for s in seen if s[0] is not None]
+                    if len(seen)>1:
+                        checked+=1
+                        if max(seen)[0]-min(seen)[0]>1:wrong.append((page,seen))
+        check('home');app.choose('install');check('before');app.connectPage();check('connect');app.start('x','');app.on_plan(['One','Two']);app.on_step(1,2,'One','Note');check('working')
+        app.on_ask('erase','Title','Text',queue.Queue());check('question');app.answer(False);app.on_done(dict(text='Ready.\nDisk /dev/sda: good',copy={'User':'admin'},open=('Open','http://x/')));check('result');app.go('credits');check('credits')
+        self.assertGreater(checked,12);self.assertEqual(wrong,[]);self.assertEqual(problems,[])
 @unittest.skipIf(os.name!='posix','The simulated NAS needs Linux or macOS')
 class RealEngine(unittest.TestCase):
     def test_everything_by_mouse(self):

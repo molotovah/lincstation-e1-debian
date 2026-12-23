@@ -47,7 +47,9 @@ ApplicationWindow {
                 PathSvg { path: win.icons[icon.name] || "" } }
         }
     }
-    component Txt: Text { color: win.c.ink; font.family: "Inter"; font.pixelSize: 15; wrapMode: Text.Wrap; lineHeight: 1.3; textFormat: Text.PlainText }
+    // Qt puts the extra line height below the text. The paddings share it between top and bottom, so text is level with the icons beside it.
+    component Txt: Text { color: win.c.ink; font.family: "Inter"; font.pixelSize: 15; wrapMode: Text.Wrap; lineHeight: 1.3; textFormat: Text.PlainText
+        readonly property real shift: (lineHeight - 1) * font.pixelSize * 1.21 / 2; topPadding: shift; bottomPadding: -shift }
     component Title: Txt { font.pixelSize: 30; font.weight: Font.DemiBold; font.letterSpacing: -.6; lineHeight: 1.15; Accessible.role: Accessible.Heading }
     component Btn: Button {
         id: b
@@ -95,7 +97,7 @@ ApplicationWindow {
 
     // ---- top bar
     RowLayout {
-        id: top; anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 44; rightMargin: 32; topMargin: 22 } height: 40; spacing: 12
+        id: top; anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 44; rightMargin: 24; topMargin: 22 } height: 40; spacing: 12
         Rectangle { width: 30; height: 30; radius: 9; color: win.c.accent
             Column { anchors.centerIn: parent; spacing: 3
                 Repeater { model: 3; Rectangle { width: 16; height: 3.4; radius: 1.7; color: win.c.onAccent; opacity: 1 - index * .25 } } } }
@@ -153,7 +155,7 @@ ApplicationWindow {
         // ---- checklist
         Page { name: "before"
             ColumnLayout { width: Math.min(parent.width, 680); spacing: 12
-                Title { text: "Before you start" }
+                Title { text: "Before you start"; Layout.bottomMargin: -4 }
                 Txt { text: "Please check these points."; color: win.c.soft; Layout.bottomMargin: 8 }
                 Repeater { model: app.points
                     Card { required property string modelData; Layout.fillWidth: true; implicitHeight: line.implicitHeight + 28
@@ -218,7 +220,8 @@ ApplicationWindow {
                         Item { Layout.fillHeight: true }
                     }
                 }
-                ColumnLayout { Layout.fillWidth: true; Layout.fillHeight: true; spacing: 16
+                // The margins put the ink of the first and last line, not their boxes, level with the card on the left.
+                ColumnLayout { Layout.fillWidth: true; Layout.fillHeight: true; Layout.topMargin: -5; Layout.bottomMargin: -4; spacing: 16
                     Column { Layout.fillWidth: true; spacing: 6
                         Txt { text: app.count; color: win.c.accent; font.pixelSize: 14; font.weight: Font.DemiBold }
                         Title { width: parent.width; text: app.heading; font.pixelSize: 28 }
@@ -233,8 +236,8 @@ ApplicationWindow {
                                     Txt { text: modelData[0]; color: win.c.faint; font.pixelSize: 13 }
                                     Txt { text: modelData[1]; font.pixelSize: 20; font.weight: Font.DemiBold; font.features: ({ "tnum": 1 }); lineHeight: 1.1 } } } } }
                     Card { Layout.fillWidth: true; Layout.fillHeight: true
-                        Txt { anchors { left: parent.left; top: parent.top; margins: 18 } text: "Copy speed"; font.weight: Font.Medium; font.pixelSize: 14 }
-                        Txt { anchors { right: parent.right; top: parent.top; margins: 18 } text: app.chartNote; color: win.c.faint; font.pixelSize: 13; font.features: ({ "tnum": 1 }) }
+                        Txt { id: speedTitle; anchors { left: parent.left; top: parent.top; margins: 18 } text: "Copy speed"; font.weight: Font.Medium; font.pixelSize: 14 }
+                        Txt { anchors { right: parent.right; baseline: speedTitle.baseline; rightMargin: 18 } text: app.chartNote; color: win.c.faint; font.pixelSize: 13; font.features: ({ "tnum": 1 }) }
                         Txt { anchors.centerIn: parent; visible: app.chart.length < 2; text: "No large copy at the moment"; color: win.c.faint; font.pixelSize: 14 }
                         Item { id: plot; anchors { fill: parent; leftMargin: 18; rightMargin: 18; topMargin: 50; bottomMargin: 18 } visible: app.chart.length > 1
                             function points(closed) { const r = app.chart.map(q => Qt.point(q.x * width, height - q.y * (height - 4))); return closed ? [Qt.point(0, height)].concat(r, [Qt.point(width, height)]) : r }
@@ -242,7 +245,7 @@ ApplicationWindow {
                             Shape { anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
                                 ShapePath { strokeColor: "transparent"; strokeWidth: 0; fillGradient: LinearGradient { y1: 0; y2: plot.height; x1: 0; x2: 0; GradientStop { position: 0; color: Qt.alpha(win.c.accent, .32) } GradientStop { position: 1; color: Qt.alpha(win.c.accent, .02) } } PathPolyline { path: plot.points(true) } }
                                 ShapePath { strokeColor: win.c.accent; strokeWidth: 2.4; fillColor: "transparent"; joinStyle: ShapePath.RoundJoin; PathPolyline { path: plot.points(false) } } } } }
-                    Row { spacing: 10; Icon { name: "alert"; tone: win.c.warn; size: 19 } Txt { text: app.warning; font.pixelSize: 14; color: win.c.soft } }
+                    Row { spacing: 10; Icon { name: "alert"; tone: win.c.warn; size: 19; anchors.verticalCenter: parent.verticalCenter } Txt { anchors.verticalCenter: parent.verticalCenter; text: app.warning; font.pixelSize: 14; color: win.c.soft } }
                 }
             }
         }
@@ -285,7 +288,7 @@ ApplicationWindow {
         // ---- credits
         Page { name: "credits"
             ColumnLayout { anchors.fill: parent; spacing: 14
-                Title { text: "Credits" }
+                Title { text: "Credits"; Layout.bottomMargin: -6 }
                 Txt { Layout.fillWidth: true; color: win.c.soft; text: "This free project exists thanks to the work of many people. LincStation and OpenMediaVault belong to their owners, who do not take part in it." }
                 GridLayout { Layout.fillWidth: true; Layout.topMargin: 8; columns: 2; columnSpacing: 14; rowSpacing: 14
                     Repeater { model: app.credits

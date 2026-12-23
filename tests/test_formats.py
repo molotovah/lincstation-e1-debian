@@ -52,8 +52,24 @@ class Formats(unittest.TestCase):
         self.assertAlmostEqual(t.speed(5),20e6);self.assertAlmostEqual(t.average(),20e6);self.assertEqual(shares,sorted(shares))
         self.assertAlmostEqual(t.left(),(60e9-20e9)/20e6+180);self.assertAlmostEqual(t.elapsed(),1060);self.assertAlmostEqual(t.step_elapsed(),1000)
         t.transfer('Checking the copy',0,60*10**9);self.assertEqual((t.speeds,t.average()),([],0));self.assertGreaterEqual(t.overall(),shares[-1])
-        t.step(3,3,'Starting LincOS again');now[0]+=9999;self.assertEqual(t.left(),0);self.assertLess(t.overall(),1)
+        t.step(3,3,'Starting LincOS again');now[0]+=9999;self.assertAlmostEqual(t.left(),9999*.05);self.assertLess(t.overall(),1)
         self.assertEqual([tracker.clock_text(n) for n in (5,65,3725)],['0:05','1:05','1:02:05'])
+    def test_estimates_learn(self):
+        """A step with two transfers of uneven speed, then a wait. The second run is a third slower."""
+        now=[0.0];memory={};errors=[]
+        def run(slow,judge):
+            t=tracker.Tracker(lambda:now[0],memory);t.plan(['Checking the backup','Starting LincOS']);t.step(1,2,'Checking the backup');begin=now[0];whole=(100+200+60)*slow
+            def tick(seconds,label=None,rate=0,done=0):
+                for _ in range(round(seconds*slow)):
+                    now[0]+=1;done+=rate/slow
+                    if label:t.transfer(label,min(round(done),10**10),10**10)
+                    if judge:errors.append(abs(t.step_left()-(whole-(now[0]-begin)))/whole)
+                return done
+            tick(100,'Reading',1e8);middle=tick(150,'Comparing',2e7);tick(50,'Comparing',1.4e8,middle);t.transfer('Comparing',10**10,10**10);tick(60);t.step(2,2,'Starting LincOS');return t
+        run(1,False);self.assertAlmostEqual(memory['Checking the backup']['seconds'],360,delta=1);self.assertEqual([p['label'] for p in memory['Checking the backup']['parts']],['Reading','Comparing'])
+        run(1,True);self.assertLess(max(errors),.06);errors.clear();t=run(1.33,True);self.assertLess(max(errors),.27);self.assertAlmostEqual(memory['Checking the backup']['seconds'],479,delta=4)
+        # A step that ends far too soon was nearly done before: it teaches nothing.
+        t=tracker.Tracker(lambda:now[0],memory);t.plan(['Checking the backup','x']);t.step(1,2,'Checking the backup');now[0]+=5;t.step(2,2,'x');self.assertGreater(memory['Checking the backup']['seconds'],400)
     def test_slot_change_keeps_the_rest(self):
         old=self.sector();new=lib.update_ab(old,[15,2,0,0],[14,0,1,0]);self.assertEqual(new[32:],old[32:]);self.assertEqual(lib.read_ab(new),([15,2,0,0],[14,0,1,0]))
     def test_bad_crc_refused(self):

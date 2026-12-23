@@ -386,7 +386,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
         wanted=not (finished and (self.folder/'omv-settings-done.json').is_file()) and self.want_settings()
         if fresh:self.original_slots();self.set_aside('backup','build')
         copy=None if self.full() else (*self.COPY,self.copy_all)
-        last=[('Writing Linux to the NAS','LincOS is erased now. The backup stays on this PC.',self.write_linux),('Installing OpenMediaVault','About 15 minutes.',self.install_omv)]
+        last=[('Writing Linux to the NAS','LincOS is erased now. The backup stays on this PC.',self.write_linux),('Installing OpenMediaVault','Downloading and setting up the NAS software.',self.install_omv)]
         second=('Preparing the safety net','The recovery system stays on the NAS, in case Linux does not start.',self.second_recovery)
         if mode=='stock':todo=self.backup_phases()+[copy,second]+last
         elif mode=='installed':todo=[] if finished else last[1:]
@@ -394,7 +394,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
             # Without a full copy, only an untouched LincOS may be copied: copy_all checks that.
             todo=[copy,second]+last
         else:require(self.full(),'No backup of LincOS in this folder. Choose the folder used the first time.');todo=last
-        if wanted:todo=todo+[('Putting your settings back','Shared folders, users and network. About 5 minutes.',self.load_settings)]
+        if wanted:todo=todo+[('Putting your settings back','Shared folders, users and network.',self.load_settings)]
         self.phases(todo)
         if not wanted and not (self.folder/'omv-settings-done.json').is_file():self.settings_done('new')
         c=self.read('credentials.json');ip=self.plan['nas_ip'];text='OpenMediaVault is ready. Log in with the user and password below. They are also in LOGIN.txt, in your backup folder.\n\nEasy address: http://lincstation.local/'
@@ -406,7 +406,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
     def restore(self):
         require(self.full(),'No complete LincOS backup in this folder:\n'+str(self.folder)+'\n\nUse "Change folder" on the first page to choose the folder that contains it.')
         mode=self.start();back=('Starting LincOS','The NAS restarts and gets its original settings back.',self.start_lincos)
-        write=[('Checking the backup','About 10 minutes.',self.check_backup),('Writing LincOS to the NAS','About 20 minutes. Do not switch anything off.',self.write_lincos),back]
+        write=[('Checking the backup','Reading the whole backup and comparing it. Nothing is erased yet.',self.check_backup),('Writing LincOS to the NAS','OpenMediaVault is erased now. Do not switch anything off.',self.write_lincos),back]
         if mode=='stock':self.phases([('Finishing','LincOS is already running. Checking its original settings.',self.original_slots)])
         elif mode=='recovery' and self.slot=='a' and self.hashes(12)[12]==self.record['critical']['boot_b.img']['sha256']:
             self.phases([(back[0],back[1],self.leave_recovery)]) # LincOS was not erased yet, or is already written back.

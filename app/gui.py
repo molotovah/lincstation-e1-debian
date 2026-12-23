@@ -1,5 +1,5 @@
 """The window of the assistant, for Windows and Linux. ui/Main.qml draws it; all NAS work happens in engine.py, on a second thread."""
-import os,queue,shutil,subprocess,sys,threading
+import json,os,queue,shutil,subprocess,sys,threading
 from pathlib import Path
 from PySide6.QtCore import Property,QObject,QPointF,Qt,QTimer,QUrl,Signal,Slot
 from PySide6.QtGui import QDesktopServices,QFontDatabase,QGuiApplication,QIcon
@@ -101,12 +101,21 @@ class Bridge(QObject):
     def pose(self,kind,title,text):self.questionTitle=title;self.questionText=text;self.question=kind
     # ---- the work, on its own thread
     def work(self,job,warning):
-        self.track=Tracker();self.warning=warning;self.heading='Getting ready';self.count=self.note=self.detail='';self.fraction=-1.0;self.steps=[];self.stepCount=0;self.share=0.0
+        self.track=Tracker(memory=self.recall());self.warning=warning;self.heading='Getting ready';self.count=self.note=self.detail='';self.fraction=-1.0;self.steps=[];self.stepCount=0;self.share=0.0
         self.running=True;self.page='working';keep_awake(True);self.refresh();self.timer.start()
         def go():
             try:self.event.emit(('done',job(self)))
             except Exception as e:self.event.emit(('failed',str(e) or type(e).__name__))
         threading.Thread(target=go,daemon=True).start()
+    # The lengths of earlier runs, so that the next estimates fit this PC and this NAS.
+    def recall(self):
+        try:
+            known=json.loads((self.where/'timings.json').read_text(encoding='utf-8'));return {k:v for k,v in known.items() if v['seconds']>0 and all(len(p['curve'])==21 and p['end']>p['start'] for p in v['parts'])}
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):return {}
+    def remember(self):
+        try:
+            if self.track.memory and self.where.is_dir():(self.where/'timings.json').write_text(json.dumps(self.track.memory),encoding='utf-8')
+        except OSError:pass # Only the estimates suffer.
     def plan(self,titles):self.event.emit(('plan',titles))
     def step(self,number,total,title,note):self.event.emit(('step',number,total,title,note))
     def progress(self,fraction,text):self.event.emit(('progress',fraction,text))
@@ -119,12 +128,13 @@ class Bridge(QObject):
     def on_found(self,address):self.search='found' if address else 'none';self.found.emit(address or '')
     def on_plan(self,titles):self.track.plan(titles);self.refresh()
     def on_step(self,number,total,title,note):
-        self.track.step(number,total,title);self.count=f'Step {number} of {total}' if self.track.known() else '';self.heading=title;self.note=note;self.detail='';self.fraction=-1.0;self.refresh()
-    def on_progress(self,fraction,text):self.fraction=-1.0 if fraction is None else float(fraction);self.detail=text
+        self.track.step(number,total,title);self.remember();self.count=f'Step {number} of {total}' if self.track.known() else '';self.heading=title;self.note=note;self.detail='';self.fraction=-1.0;self.refresh()
+    def on_progress(self,fraction,text):self.fraction=-1.0 if fraction is None else float(fraction);self.detail=text.split('  -  ')[0] # The time left has its own place.
     def on_measure(self,label,done,total):self.track.transfer(label,done,total)
     def on_ask(self,kind,title,text,answer):self.reply=answer;self.waiting=(kind,title,text);self.pose(kind,title,text)
     def end(self):self.running=False;self.timer.stop();self.refresh();keep_awake(False);self.look()
     def on_done(self,result):
+        if self.track.starts:self.track.learn();self.remember()
         self.end();lines=result['text'].split('\n');disks=[l for l in lines if l.startswith('Disk /dev/')]
         self.disks=[dict(text=l,bad='WARNING' in l) for l in disks];self.message='\n'.join(l for l in lines if l not in disks and l!='Health of your disks:').replace('\n\n\n','\n\n').replace('\n\n\n','\n\n').strip()
         self.values=[dict(name=k,value=v) for k,v in result.get('copy',{}).items()];self.link,self.target=result.get('open') or ('','');self.ok=True;self.page='result'
