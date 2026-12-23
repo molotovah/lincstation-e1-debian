@@ -108,8 +108,17 @@ Tested on the second E1 on 2026-12-23, from power-off:
 Tested on the second E1 on 2026-12-23. In v1.0.2 and older, the network light stayed off, and both disk lights blinked together for any disk.
 
 - `lincstation-leds.service` ties the white network light to the Ethernet link, and gives each bay its own light. The light blinks while its disk works, and is off when the disk is idle.
-- Reading one disk made only one light blink, and reading the other disk only the other light. These are the states reported by Linux. Which light belongs to which bay has not been checked by eye yet.
+- Reading one disk made only one light blink, and reading the other disk only the other light. These are the states reported by Linux. The network light and S1 were also seen working. The serial numbers confirmed the order: the disk in bay 1 has the light S1, and the disk in bay 2 has S2.
 - The service uses less than 1% of one processor core and about 10 MB of memory. It started by itself after two restarts.
+
+## Power button and power cut
+
+Tested on the second E1 on 2026-12-23, with OpenMediaVault and a Btrfs mirror:
+
+- One short press shut the NAS down cleanly: the shared volume was unmounted before the power-off, about 4 seconds after the press.
+- When the power supply was plugged in again, the NAS started by itself.
+- The clock used at start-up (`rtc0`) lost the time while the NAS was unplugged. The network time service corrected it about 5 seconds after it started. Without internet, the time would stay wrong after a power cut.
+- Both disks had been taken out and put back in the same bays. The mirror came back complete, and a check of its data found no error.
 
 ## Hardware video decoding
 
