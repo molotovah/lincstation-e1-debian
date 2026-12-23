@@ -18,7 +18,7 @@
 | ✅ | [Processor, memory, disk bays](#hardware-check) | 2 | No error |
 | ✅ | [USB ports](#usb-ports) | 2 | Reading and writing on all three, and a wireless keyboard |
 | ✅ | [Wi-Fi](#wi-fi) | 1, 2 | 2.4 and 5 GHz. [Speed fixed](WIFI.md) in v1.0.2 |
-| ✅ | [Cable and Wi-Fi together](#wi-fi) | 2 | The cable is used first, after v1.0.3 |
+| ✅ | [Cable and Wi-Fi together](#wi-fi) | 2 | The cable is used first, since v1.0.4 |
 | 🟡 | [Bluetooth](#bluetooth) | 2 | Pairing and sound, with extra software |
 | 🟡 | [HDMI](#hdmi-picture-and-sound) | 2 | Up to 4K at 30 Hz, with stereo sound |
 | 🟡 | [Video decoding](#hardware-video-decoding) | 1, 2 | H.264 in 1080p at 30 fps. No H.265 |
@@ -33,7 +33,7 @@
 
 | Area | ❔ |
 | --- | --- |
-| **Installation** | Interrupting a task on purpose on a real NAS · the Linux program on a real NAS · the [newest speed changes](#how-long-it-takes) |
+| **Installation** | Interrupting a task on purpose on a real NAS · the Linux program on a real NAS · a complete cycle with the [last two corrections](#how-long-it-takes) of v1.1.0 · a return to LincOS from the second copy, on another PC |
 | **System** | Linux newer than 6.12.113 · other LincOS versions · other E1 board revisions · repair through Rockchip maskrom mode, if both boot slots are lost |
 | **Disks and USB** | NVMe disks · other USB devices than a stick and a keyboard |
 | **Network** | 2.5 Gbit/s on unit 2: its network runs at 1 Gbit/s |
@@ -55,11 +55,14 @@
 | ✅ | `Back up LincOS` | beta.4, first Windows window | Passed | 28 min |
 | ✅ | `Install OpenMediaVault`, with a backup | beta.5, first Windows window | Passed | 18 min |
 | ✅ | `--cli copy`, 6.4 GB to a network folder | beta.2, Windows program | Copied and checked | 2 min |
-
 | ✅ | `Go back to LincOS`, settings saved first | v1.1.0-beta.1, new window | LincOS fully back. The assistant stopped in the last step, see below | about 30 min |
 | ✅ | `Install OpenMediaVault`, with a new backup and the settings | after v1.1.0-beta.4, new window | Shared folders, user, network and tasks came back | 37 min |
+| ✅ | `Go back to LincOS`, settings saved first | v1.1.0-beta.6 | Passed without a stop | 13 min |
+| ✅ | `Install OpenMediaVault`, with a new backup and the settings | v1.1.0-beta.6 | Everything came back, except the Wake-on-LAN choice, see below | 40 min |
 
-The last two ran on 2026-12-23, one after the other, without a power cycle. At the end of the return, LincOS restarted its network and the assistant lost the connection. Starting the task again finished it in 36 seconds. The assistant now connects again by itself; this was tested with the simulated NAS only.
+The last four ran on 2026-12-23, without a power cycle. At the end of the first return, LincOS restarted its network and the assistant lost the connection. Starting the task again finished it in 36 seconds. The assistant now connects again by itself, and the second return finished without help.
+
+The Wake-on-LAN choice is now put back with the other settings. This correction has an automatic test, and has not been tried on a real NAS.
 
 The other versions are v1.0.0 betas. The first three tasks ran one after the other from a Linux PC, without a power cycle.
 
@@ -76,7 +79,7 @@ The other versions are v1.0.0 betas. The first three tasks ran one after the oth
 
 **Disk monitoring** was applied twice in a row to the installed OpenMediaVault: both disks are watched, with one weekly test each.
 
-**OpenMediaVault settings**, saved before a return to LincOS and put back after a new installation (2026-12-23, not in v1.0.4):
+**OpenMediaVault settings**, saved before a return to LincOS and put back after a new installation (2026-12-23, new in v1.1.0):
 
 | | Test | Result |
 | :-: | --- | --- |
@@ -204,9 +207,9 @@ No error was seen, and every file had the same SHA-256 when read back.
 | ✅ | Networks | 1, 2 | Found on 2.4 and 5 GHz |
 | ✅ | Joining a WPA2 network from the OpenMediaVault page | 2 | Worked with a fixed address, and came back after a restart |
 | ✅ | Speed | 2 | Slow with v1.0.1, fixed in v1.0.2: see [Slow Wi-Fi](WIFI.md) |
-| ✅ | Cable unplugged for 31 seconds, with Wi-Fi on | 2 | The NAS used the cable again, with the [fix made after v1.0.3](WIFI.md#cable-and-wi-fi-together) |
+| ✅ | Cable unplugged for 31 seconds, with Wi-Fi on | 2 | The NAS used the cable again, with the [fix of v1.0.4](WIFI.md#cable-and-wi-fi-together) |
 
-The new images that include the speed fix have not been installed on a real NAS yet.
+After an installation with the images of v1.1.0-beta.6, on 2026-12-23, the Wi-Fi card was in the fast mode and the cable was used first, without any change by hand.
 
 <details>
 <summary><b>Details: measurements</b></summary>
@@ -357,7 +360,7 @@ H.265, VP9 and 4K H.264 need the other decoder of the RK3568, called VDPU346. So
 
 These temperatures are those of the processor. All measurements were made idle.
 
-**Hard disks**, after v1.0.4: the fan also runs at the medium step from 45 °C, and at the full step from 50 °C, for the hottest disk. A step ends 3 °C lower than it starts. Sleeping disks are not woken up. Checked on unit 2 with lower limits, disks at 35 and 39 °C:
+**Hard disks**, since v1.1.0: the fan also runs at the medium step from 45 °C, and at the full step from 50 °C, for the hottest disk. A step ends 3 °C lower than it starts. Sleeping disks are not woken up. Checked on unit 2 with lower limits, disks at 35 and 39 °C:
 
 | Limits (medium / full) | Step | Fan |
 | --- | --- | ---: |
@@ -453,7 +456,7 @@ Unit 2, 2026-12-23:
 - **Why Wake-on-LAN fails when the NAS is off:** the device tree shows that a pin of the processor switches the supply of the network card (`vcc3v3_lan`). It falls when the processor is off. In LincOS v2.00.10-1.20261211, no program or page mentions Wake-on-LAN, and the power-off is an ordinary one. Seen from outside, the network card has no link while the NAS is off, so it cannot receive a magic packet. With wake-up on, the port of the router went down at power-off and stayed down until the clock started the NAS again, about 220 seconds later.
 - **Checks:** wake-up was switched on for both cards, and packets sent before the power-off had reached the NAS.
 - **Standby test:** `pm_test` set to `devices`, s2idle.
-- **Standby blocked after v1.0.3:** Linux was set to go to standby with the sleep key of a keyboard (`HandleSuspendKey=suspend`). The new images have a file, `/etc/systemd/sleep.conf.d/50-lincstation.conf`, with `AllowSuspend=no`, `AllowHibernation=no`, `AllowHybridSleep=no` and `AllowSuspendThenHibernate=no` under `[Sleep]`. With this file on the running NAS, `CanSuspend` and `CanHibernate` answered `no`, while power-off and restart stayed possible. The answers were the same after a restart. The sleep key itself was not pressed, and the new images have not been installed yet.
-- **Setting hidden in v1.0.0:** a file of this project hid the Wake-on-LAN setting of OpenMediaVault for Ethernet. This is fixed in v1.0.1. The new file order was checked on the running NAS, without a restart or a new installation.
+- **Standby blocked since v1.0.4:** Linux was set to go to standby with the sleep key of a keyboard (`HandleSuspendKey=suspend`). The new images have a file, `/etc/systemd/sleep.conf.d/50-lincstation.conf`, with `AllowSuspend=no`, `AllowHibernation=no`, `AllowHybridSleep=no` and `AllowSuspendThenHibernate=no` under `[Sleep]`. With this file on the running NAS, `CanSuspend` and `CanHibernate` answered `no`, while power-off and restart stayed possible. The answers were the same after a restart. They were also the same after an installation with the images of v1.1.0-beta.6. The sleep key itself was not pressed.
+- **Setting hidden in v1.0.0:** a file of this project hid the Wake-on-LAN setting of OpenMediaVault for Ethernet. This is fixed in v1.0.1. The new file is in place after an installation with the images of v1.1.0-beta.6, and the Wake-on-LAN setting works.
 
 </details>

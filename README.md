@@ -33,17 +33,17 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | 🟡 | **HDMI picture and sound** | Clean picture on a 4K TV, in 1080p at 60 Hz and in 4K at 30 Hz, with stereo sound. The assistant installs no desktop and no video player |
 | 🟡 | **Hardware video decoding** | H.264 in 1080p at 30 images per second, checked on both units, in programs that support it. It is too slow for 60 images per second. The decoder also lists MPEG-2 and VP8 |
 | 🟡 | **Bluetooth** | Paired with an iPhone, and played its music on a TV through the NAS. This needs extra software that the assistant does not install. It also played 23 minutes of sound to Bluetooth headphones, without interruption |
+| 🟡 | **Start from the network** (Wake-on-LAN) | New in v1.1.0, with the network cable only. The network card has no power when the NAS is really off, so a [network standby](#questions) takes the place of the power-off. Started with a magic packet and with the front button |
 
 **Does not work, or is not tested**
 
 | | Feature | Why |
 | :-: | --- | --- |
-| 🟡 | **Start from the network** (Wake-on-LAN) | New in v1.1.0, with the network cable only. Impossible when the NAS is really off, because the network card has no power. A [network standby](#questions) takes the place of the power-off |
 | ❌ | **Standby** | The NAS froze in our test. Up to v1.0.3, do not use the standby modes of OpenMediaVault or the sleep key of a keyboard. Newer versions block them |
 | ❌ | **Hardware decoding of H.265, VP9 and 4K H.264** | The E1 has a second decoder for them, but Linux does not support it yet, even in version 7.4 |
 | ❔ | **NVMe disks** | Not tested yet |
 
-All results, with their conditions: [What was tested](docs/VALIDATION.md). The Wi-Fi speed needs v1.0.2 or newer, and the lights need v1.0.3 or newer.
+All results, with their conditions: [What was tested](docs/VALIDATION.md). The Wi-Fi speed needs v1.0.2 or newer, and the lights need v1.0.3 or newer. Wake-on-LAN and the fan that follows the hard disks need v1.1.0.
 
 ## Download
 
@@ -61,7 +61,7 @@ You need only this one file. The assistant downloads the rest by itself.
 | **1** | [Get ready](#1-get-ready) (always first) | 10 min | Nothing |
 | **2** | [Back up LincOS](#2-back-up-lincos) | about 25 min | Nothing |
 | **3** | [Install OpenMediaVault](#3-install-openmediavault) | about 40 min, with its backup | LincOS |
-| **4** | [Go back to LincOS](#4-go-back-to-lincos) | about 30 min | OpenMediaVault |
+| **4** | [Go back to LincOS](#4-go-back-to-lincos) | 15 to 30 min | OpenMediaVault |
 | **?** | [Solve a problem](#problems) | | |
 
 The assistant never writes to your hard disks. It keeps the PC awake while it works, but keep a laptop open. The times were [measured on a real NAS](docs/VALIDATION.md#how-long-it-takes).
@@ -151,7 +151,8 @@ This password gives full control of the NAS. Do not share it.
 
    <img src="docs/pictures/app-5-erase.png" width="420" alt="Warning with the box to type ERASE">
 
-5. Wait. If there is no backup yet, the assistant makes it first. Leave the PC and the NAS on.
+5. If your backup folder has OpenMediaVault settings from before, choose if you want them back.
+6. Wait. If there is no backup yet, the assistant makes it first. Leave the PC and the NAS on.
 
 ### 3.2 Log in
 
@@ -187,7 +188,7 @@ The assistant first saves the OpenMediaVault settings in your backup folder. If 
 
 | Comes back | Does not come back |
 | --- | --- |
-| Shared folders, users and their passwords, network and Wi-Fi, disk checks, scheduled tasks | Plugins, apps, and files that you changed by hand |
+| Shared folders, users and their passwords, network and Wi-Fi, disk checks, scheduled tasks. Wake-on-LAN too, when v1.1.0 or newer saved and restored them | Plugins, apps, and files that you changed by hand |
 
 The `admin` password is always the one in `LOGIN.txt`. The disks must be connected when the settings come back.
 
@@ -219,7 +220,7 @@ In most cases: open the assistant and choose **the same task** again. It continu
 | It stopped, you closed it, or the power went out | Switch everything on, open it and choose **the same task** again. The NAS may not start until the task is finished |
 | "Unsupported stock firmware" | Your LincOS version is not known yet, and nothing was changed. [Tell us your version](https://github.com/molotovah/lincstation-e1-debian/issues) |
 | "This PC has no space left" | Delete some files on the PC, then choose the same task again |
-| It stops again at the same place | [Open an issue](https://github.com/molotovah/lincstation-e1-debian/issues) and copy the message. **Never send your backup folder** |
+| It stops again at the same place | Click **Report a problem**: it prepares a report without private values, and you send it yourself. Or [open an issue](https://github.com/molotovah/lincstation-e1-debian/issues) and copy the message. **Never send your backup folder** |
 
 ## Questions
 
@@ -227,6 +228,10 @@ In most cases: open the assistant and choose **the same task** again. It continu
 <summary><b>How does it protect my NAS?</b></summary>
 
 The assistant starts a small recovery system in the memory of the NAS, copies the whole internal memory to your PC, and checks the copy. It recognises your NAS and your LincOS version before each change. It never writes to the bootloader, the partition table or your hard disks. It does not rehearse the restore on your NAS before installing.
+
+The NAS has two start-up slots. While one is written, the other one can still start. The window shows both:
+
+<img src="docs/pictures/app-4-restart.png" width="560" alt="The two start-up slots during a restart">
 
 </details>
 
