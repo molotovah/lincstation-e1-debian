@@ -66,7 +66,7 @@ python -m unittest discover -s tests
 
 `python app/main.py --demo` shows every page with a simulated NAS, 30 times faster; `--demo stop` stops the first task halfway, `--demo lost` finds no NAS at first. `tests/test_window.py` goes through these pages and fails if a text is cut.
 
-`tests/test_tasks.py` stops each task at every operation, with and without a power cut, then starts it again. `tests/screenshots.py` makes the pictures of the README; run it again after a change of the window.
+`tests/test_tasks.py` stops each task at every operation, with and without a power cut, then starts it again. `tests/screenshots.py` makes the pictures of the README, and with `dark` at the end those of `docs/pictures/dark/`; run it again after a change of the window.
 
 GitHub Actions tests every push, builds the Linux images on ARM64, and builds the Windows and Linux programs. A `v*` tag publishes both: as a pre-release if it has a suffix (`v1.1.0-beta.1`), as the latest release otherwise (`v1.1.0`). Record what was tested on a real NAS in `docs/VALIDATION.md` first. The programs accept only the images built with them (SHA-256).
 

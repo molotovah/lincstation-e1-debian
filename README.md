@@ -1,10 +1,20 @@
+<div align="center">
+
+<img src="app/ui/icon.png" width="96" alt="">
+
 # LincStation E1 Assistant
 
-Replace LincOS with **OpenMediaVault 8** on your LincStation E1, and go **back to LincOS** when you want. Everything happens in a window: no commands to type.
+**Replace LincOS with OpenMediaVault 8 on your LincStation E1, and go back when you want.**<br>Everything happens in a window: no commands to type.
 
-<img src="docs/pictures/app-1-home.png" width="640" alt="The assistant: Back up LincOS, Install OpenMediaVault, Go back to LincOS">
+<a href="https://github.com/molotovah/lincstation-e1-debian/releases/latest"><img src="https://img.shields.io/github/v/release/molotovah/lincstation-e1-debian?label=version&color=0b7a66" alt="Latest version"></a> <a href="https://github.com/molotovah/lincstation-e1-debian/releases/latest"><img src="https://img.shields.io/github/release-date/molotovah/lincstation-e1-debian?label=released&color=0b7a66" alt="Date of the latest version"></a> <a href="https://github.com/molotovah/lincstation-e1-debian/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/molotovah/lincstation-e1-debian/build.yml?branch=main&label=build%20and%20tests" alt="Build and tests"></a> <a href="https://github.com/molotovah/lincstation-e1-debian/commits/main"><img src="https://img.shields.io/github/last-commit/molotovah/lincstation-e1-debian/main?label=updated&color=0b7a66" alt="Last change"></a> <a href="https://github.com/molotovah/lincstation-e1-debian/issues"><img src="https://img.shields.io/github/issues/molotovah/lincstation-e1-debian?label=open%20issues&color=0b7a66" alt="Open issues"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/molotovah/lincstation-e1-debian?color=0b7a66" alt="Licence"></a><br><a href="https://www.openmediavault.org"><img src="https://img.shields.io/badge/OpenMediaVault-8-0b7a66?logo=openmediavault&logoColor=white" alt="OpenMediaVault 8"></a> <a href="https://www.debian.org"><img src="https://img.shields.io/badge/Debian-13-0b7a66?logo=debian&logoColor=white" alt="Debian 13"></a>
 
-**[What works](#what-works)** · **[Download](#download)** · **[Guide](#guide)** · **[Problems](#problems)** · **[Questions](#questions)**
+<a href="https://github.com/molotovah/lincstation-e1-debian/releases/latest/download/LincStation-E1-Assistant.exe"><img src="https://img.shields.io/github/v/release/molotovah/lincstation-e1-debian?style=for-the-badge&label=Download%20for%20Windows&labelColor=0b7a66&color=07584a" alt="Download for Windows"></a> <a href="https://github.com/molotovah/lincstation-e1-debian/releases/latest/download/LincStation-E1-Assistant-Linux.tar.gz"><img src="https://img.shields.io/github/v/release/molotovah/lincstation-e1-debian?style=for-the-badge&label=Download%20for%20Linux&logo=linux&logoColor=white&labelColor=0b7a66&color=07584a" alt="Download for Linux"></a>
+
+**[What works](#what-works)** · **[Download](#download)** · **[Guide](#guide)** · **[Problems](#problems)** · **[Questions](#questions)** · **[Documents](#documents)**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/dark/app-1-home.png"><img src="docs/pictures/app-1-home.png" width="720" alt="The assistant: Back up LincOS, Install OpenMediaVault, Go back to LincOS"></picture>
+
+</div>
 
 > [!WARNING]
 > This is an experimental project made by volunteers, not by LincStation. It was tested on very few devices, and a mistake can make the NAS unusable. Continue only if you accept that risk.
@@ -12,6 +22,8 @@ Replace LincOS with **OpenMediaVault 8** on your LincStation E1, and go **back t
 ## What works
 
 Checked on real LincStation E1 units, with OpenMediaVault installed.
+
+✅ works · 🟡 works with limits · ❌ does not work · ❔ not tested
 
 | | Feature | Result |
 | :-: | --- | --- |
@@ -26,7 +38,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | ✅ | **Start at a set time** | The internal clock can start the NAS when it is off |
 | ✅ | **Return to LincOS** | LincOS came back from its backup, on the same NAS |
 
-**Works with extra software or limits**
+### With extra software or limits
 
 | | Feature | Limit |
 | :-: | --- | --- |
@@ -35,7 +47,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | 🟡 | **Bluetooth** | Paired with an iPhone, and played its music on a TV through the NAS. This needs extra software that the assistant does not install. It also played 23 minutes of sound to Bluetooth headphones, without interruption |
 | 🟡 | **Start from the network** (Wake-on-LAN) | New in v1.1.0, with the network cable only. The network card has no power when the NAS is really off, so a [network standby](#questions) takes the place of the power-off. Started with a magic packet and with the front button |
 
-**Does not work, or is not tested**
+### Not working, or not tested
 
 | | Feature | Why |
 | :-: | --- | --- |
@@ -47,10 +59,10 @@ All results, with their conditions: [What was tested](docs/VALIDATION.md). The W
 
 ## Download
 
-| Your PC | File to download |
+| Your PC | Download |
 | --- | --- |
-| **Windows** 10 or 11 | [**LincStation-E1-Assistant.exe**](https://github.com/molotovah/lincstation-e1-debian/releases/latest/download/LincStation-E1-Assistant.exe) |
-| **Linux** (64-bit Intel or AMD) | [**LincStation-E1-Assistant-Linux.tar.gz**](https://github.com/molotovah/lincstation-e1-debian/releases/latest/download/LincStation-E1-Assistant-Linux.tar.gz) |
+| **Windows** 10 or 11 | <a href="https://github.com/molotovah/lincstation-e1-debian/releases/latest/download/LincStation-E1-Assistant.exe"><img src="https://img.shields.io/github/v/release/molotovah/lincstation-e1-debian?style=for-the-badge&label=Download%20for%20Windows&labelColor=0b7a66&color=07584a" alt="Download for Windows"></a> |
+| **Linux** (64-bit Intel or AMD) | <a href="https://github.com/molotovah/lincstation-e1-debian/releases/latest/download/LincStation-E1-Assistant-Linux.tar.gz"><img src="https://img.shields.io/github/v/release/molotovah/lincstation-e1-debian?style=for-the-badge&label=Download%20for%20Linux&logo=linux&logoColor=white&labelColor=0b7a66&color=07584a" alt="Download for Linux"></a> |
 
 You need only this one file. The assistant downloads the rest by itself.
 
@@ -122,11 +134,11 @@ This password gives full control of the NAS. Do not share it.
 3. Wait until your NAS is found. If it is not, type the address you use in your browser, for example `192.168.1.50`.
 4. Type the Console password, then click **Start**.
 
-   <img src="docs/pictures/app-3-connect.png" width="560" alt="Page with the NAS address and the Console password">
+   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/dark/app-3-connect.png"><img src="docs/pictures/app-3-connect.png" width="560" alt="Page with the NAS address and the Console password"></picture>
 
 5. Wait. The NAS restarts twice by itself. The window shows the steps, the speed and the time left.
 
-   <img src="docs/pictures/app-4-working.png" width="560" alt="List of steps, progress, speed graph and times">
+   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/dark/app-4-working.png"><img src="docs/pictures/app-4-working.png" width="560" alt="List of steps, progress, speed graph and times"></picture>
 
 6. Click **Copy the backup** and choose a USB disk, a network folder or a cloud folder. You can also do this later, from the first page.
 
@@ -149,7 +161,7 @@ This password gives full control of the NAS. Do not share it.
 3. Check the address, type the Console password, then click **Start**.
 4. Read the warning, type `ERASE`, then click **Erase and continue**.
 
-   <img src="docs/pictures/app-5-erase.png" width="420" alt="Warning with the box to type ERASE">
+   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/dark/app-5-erase.png"><img src="docs/pictures/app-5-erase.png" width="420" alt="Warning with the box to type ERASE"></picture>
 
 5. If your backup folder has OpenMediaVault settings from before, choose if you want them back.
 6. Wait. If there is no backup yet, the assistant makes it first. Leave the PC and the NAS on.
@@ -158,7 +170,7 @@ This password gives full control of the NAS. Do not share it.
 
 1. The last page shows your **user name** and **password**. They are also in `LOGIN.txt`, in the backup folder.
 
-   <img src="docs/pictures/app-6-finished.png" width="560" alt="Last page with the user name and password">
+   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/dark/app-6-finished.png"><img src="docs/pictures/app-6-finished.png" width="560" alt="Last page with the user name and password"></picture>
 
 2. Click **Open OpenMediaVault** and log in. On most networks, `http://lincstation.local` also works.
 
@@ -227,11 +239,19 @@ In most cases: open the assistant and choose **the same task** again. It continu
 <details>
 <summary><b>How does it protect my NAS?</b></summary>
 
+```mermaid
+flowchart LR
+    A[LincOS] --> B[Recovery system<br>in the memory of the NAS]
+    B --> C[Copy of LincOS<br>on your PC, checked]
+    C --> D[OpenMediaVault]
+    D -. Go back to LincOS .-> A
+```
+
 The assistant starts a small recovery system in the memory of the NAS, copies the whole internal memory to your PC, and checks the copy. It recognises your NAS and your LincOS version before each change. It never writes to the bootloader, the partition table or your hard disks. It does not rehearse the restore on your NAS before installing.
 
 The NAS has two start-up slots. While one is written, the other one can still start. The window shows both:
 
-<img src="docs/pictures/app-4-restart.png" width="560" alt="The two start-up slots during a restart">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/dark/app-4-restart.png"><img src="docs/pictures/app-4-restart.png" width="560" alt="The two start-up slots during a restart"></picture>
 
 </details>
 
