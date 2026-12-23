@@ -30,7 +30,8 @@ Tried once on the second E1, on 2026-12-22, with a development version. The assi
 - Other LincOS versions, other E1 board revisions, NVMe disks.
 - Bluetooth pairing.
 - Writing to a USB disk on the bottom rear port, and USB devices other than a storage stick.
-- HDMI and video playback on the second E1.
+- Video playback, a desktop and 3D graphics on the second E1.
+- HDMI in 4K at 60 Hz, and surround sound.
 - The 2.5 Gbit/s link on the second E1: its network runs at 1 Gbit/s.
 
 ## Command-line version on a second E1
@@ -141,6 +142,17 @@ Tested on the second E1 on 2026-12-23, with OpenMediaVault 8.9.4-1 and one SanDi
 Writing was tested on the front port, on the NTFS partition of the stick: a 512 MiB file was written at 57 MB/s, including the final flush. The partition was then unmounted and mounted again, and the file was read back at 201 MB/s with the same SHA-256. The same test with 256 MiB on the top rear port gave 26 MB/s when writing and 34 MB/s when reading, also with the same SHA-256.
 
 No error was seen. On the first try, the stick was not detected in the bottom rear port. It was detected after it was taken out and pushed in again.
+
+## HDMI picture and sound
+
+Tested on the second E1 on 2026-12-23, with OpenMediaVault 8.9.4-1 and a Hisense 4K TV. The TV was plugged in while the NAS was running, and Linux detected it. The test tools `modetest` (package `libdrm-tests`) and `speaker-test` (package `alsa-utils`) were added for this test.
+
+| Mode | Picture, checked by eye | Sound, checked by ear |
+| --- | --- | --- |
+| 1920x1080 at 60 Hz | Sharp colour bars | Left and right voices on the correct side |
+| 3840x2160 at 30 Hz | Sharp pattern | Left and right voices on the correct side |
+
+With this TV, Linux offers 4K at 24, 25 and 30 Hz, but not at 60 Hz. This test shows still pictures: it does not test video playback.
 
 ## Power button and power cut
 
