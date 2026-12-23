@@ -32,7 +32,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | :-: | --- | --- |
 | 🟡 | **HDMI picture and sound** | Clean picture on a 4K TV, in 1080p at 60 Hz and in 4K at 30 Hz, with stereo sound. The assistant installs no desktop and no video player |
 | 🟡 | **Hardware video decoding** | H.264 in 1080p at 30 images per second, checked on both units, in programs that support it. It is too slow for 60 images per second. The decoder also lists MPEG-2 and VP8 |
-| 🟡 | **Bluetooth** | Finds devices. Pairing is not tested |
+| 🟡 | **Bluetooth** | Finds devices, and paired with an iPhone. Sound is not tested, and the assistant installs no program that uses Bluetooth |
 
 **Does not work, or is not tested**
 

@@ -28,7 +28,7 @@ Tried once on the second E1, on 2026-12-22, with a development version. The assi
 - A newer Linux kernel than 6.12.113.
 - Repair through Rockchip maskrom mode, if both boot slots are lost.
 - Other LincOS versions, other E1 board revisions, NVMe disks.
-- Bluetooth pairing.
+- Bluetooth sound, keyboards and mice.
 - Writing to a USB disk on the bottom rear port, and USB devices other than a storage stick.
 - A desktop and 3D graphics on the second E1.
 - HDMI in 4K at 60 Hz, and surround sound.
@@ -89,12 +89,13 @@ The E1 uses a Realtek **RTL8822CS** module: Wi-Fi over SDIO (`mmc1`, ID `024c:c8
 - Across three consecutive reboots with all changes in place, `wlan0` and `hci0` came up automatically every time. Each boot took about 55–60 seconds, with no failed systemd units.
 - Wi-Fi firmware 9.9.15 loaded. A scan found 29 networks on both 2.4 GHz and 5 GHz, with signals up to −21 dBm.
 - Bluetooth firmware `0xb5d66dcb` and its config loaded. The controller `hci0` powered on, and a 12-second scan found 15 devices.
-- Not yet tested: Bluetooth pairing and audio.
+- Bluetooth pairing and audio were not tested on this unit.
 
 **Results on the second E1** (2026-12-23, OMV 8.9.4, 5 GHz network at about -57 dBm, Ethernet switched off):
 
 - Joining a WPA2 network from the OpenMediaVault web page worked, with a fixed address. The connection came back by itself after a restart.
 - Speed over SSH with v1.0.1: about 3 MB/s from the NAS and 6.5 MB/s to the NAS. The cause was found and fixed on this NAS: see [Slow Wi-Fi](WIFI.md) for the cause, the fix and the results. The new images that include the fix have not been installed on a real NAS yet. Ethernet is much faster: 92 MB/s when writing to a shared folder.
+- Bluetooth: the NAS found an iPhone and paired with it through `bluetoothctl`, with a code to confirm. The iPhone disconnected just after, and no Bluetooth service was used. Reconnection and sound were not tested.
 - The kernel logged one `rtw88` warning, "firmware failed to ack driver for entering Deep Power mode". No loss of connection was seen.
 
 ## Wake-on-LAN and the clock
