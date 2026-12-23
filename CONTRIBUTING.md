@@ -20,10 +20,10 @@ app/remote.py            SSH (paramiko), including the LincOS Console service
 app/tracker.py           times, speeds and overall progress shown in the window
 app/report.py            writes assistant.log without private values, and prepares a GitHub problem report
 app/stockimage.py        reads partitions from a full eMMC backup
-app/nas/                 programs sent to the NAS; device.py is the only one that writes partitions
+app/nas/                 programs sent to the NAS; of these, only device.py writes partitions
 
 system/build.py          builds the generic Linux images (Debian 13 container, root)
-system/boot/             start of the two Linux systems, and kernel updates
+system/boot/             start of the two Linux systems, and kernel updates, which write slot A and its start-up flags
 system/device-tree/      description of the E1 board for Linux, its source, and how to compile it
 system/fan/              fan steps, for the processor and the hard disks
 system/lights/           front lights
@@ -43,7 +43,7 @@ system/welcome/          texts shown on the NAS
 | LincOS | original | LincOS | copy the start-up partitions, write recovery to A, restart |
 | Recovery from A | recovery | LincOS | copy the whole eMMC, write recovery to B, restart |
 | Recovery from B | recovery | recovery | write Debian to `userdata`, its boot image to A, restart |
-| Debian from A | Debian | recovery | install OpenMediaVault |
+| Debian from A | Debian | recovery | install OpenMediaVault, then put the saved settings back |
 
 Going back runs the same way in reverse. A slot being written is first marked unusable, so an interrupted write is repeated by choosing the task again.
 
@@ -57,7 +57,7 @@ Going back runs the same way in reverse. A slot being written is first marked un
 
 ## Test and release
 
-There is one branch, `main`. Every push to it is tested and built.
+There is one branch, `main`. Every push to it is tested and built. Use Python 3.13.
 
 ```sh
 pip install -r app/requirements.txt
@@ -66,7 +66,7 @@ python -m unittest discover -s tests
 
 `python app/main.py --demo` shows every page with a simulated NAS, 30 times faster; `--demo stop` stops the first task halfway, `--demo lost` finds no NAS at first. `tests/test_window.py` goes through these pages and fails if a text is cut.
 
-`tests/test_tasks.py` stops each task at every operation, with and without a power cut, then starts it again.
+`tests/test_tasks.py` stops each task at every operation, with and without a power cut, then starts it again. `tests/screenshots.py` makes the pictures of the README; run it again after a change of the window.
 
 GitHub Actions tests every push, builds the Linux images on ARM64, and builds the Windows and Linux programs. A `v*` tag publishes both: as a pre-release if it has a suffix (`v1.1.0-beta.1`), as the latest release otherwise (`v1.1.0`). Record what was tested on a real NAS in `docs/VALIDATION.md` first. The programs accept only the images built with them (SHA-256).
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Add the Wi-Fi fix to a NAS installed with v1.0.1 or older. Run as root on the NAS, from a copy of this repository.
+# Add the Wi-Fi fix and the priority of the cable to a NAS installed with v1.0.3 or older. Run as root on the NAS, from a copy of this repository.
 set -eu
 cd "$(dirname "$0")"
 [ "$(id -u)" = 0 ] || { echo "Run with sudo." >&2; exit 1; }
