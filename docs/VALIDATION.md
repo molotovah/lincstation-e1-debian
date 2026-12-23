@@ -15,7 +15,7 @@
 | ✅ | [The three tasks](#the-assistant) | 2 | Backup, installation and return to LincOS |
 | 🟡 | [The new window](#the-assistant) | 2 | Passes with a simulated NAS, no task on a real one yet |
 | ✅ | [Processor, memory, disk bays](#hardware-check) | 2 | No error |
-| ✅ | [USB ports](#usb-ports) | 2 | Reading and writing on all three |
+| ✅ | [USB ports](#usb-ports) | 2 | Reading and writing on all three, and a wireless keyboard |
 | ✅ | [Wi-Fi](#wi-fi) | 1, 2 | 2.4 and 5 GHz. [Speed fixed](WIFI.md) in v1.0.2 |
 | 🟡 | [Bluetooth](#bluetooth) | 2 | Pairing and sound, with extra software |
 | 🟡 | [HDMI](#hdmi-picture-and-sound) | 2 | Up to 4K at 30 Hz, with stereo sound |
@@ -32,7 +32,7 @@
 | --- | --- |
 | **Installation** | Interrupting a task on a real NAS · the new window and the Linux program on a real NAS · installing the images of v1.0.2 or newer |
 | **System** | Linux newer than 6.12.113 · other LincOS versions · other E1 board revisions · repair through Rockchip maskrom mode, if both boot slots are lost |
-| **Disks and USB** | NVMe disks · USB devices other than a storage stick |
+| **Disks and USB** | NVMe disks · other USB devices than a stick and a keyboard |
 | **Network** | 2.5 Gbit/s on unit 2: its network runs at 1 Gbit/s |
 | **Screen and sound** | A desktop and 3D graphics on unit 2 · 4K at 60 Hz · surround sound |
 | **Bluetooth** | Headphones and speakers · keyboards and mice |
@@ -127,6 +127,10 @@ Unit 2, 2026-12-23, OpenMediaVault 8.9.4-1, one SanDisk Extreme 64 GB stick move
 | ✅ | **Rear, bottom** (USB 2.0) | 480 Mbit/s | 37.7 MB/s | 28 MB/s | 34 MB/s |
 
 No error was seen, and every file had the same SHA-256 when read back.
+
+| | Other device | Port | Result |
+| :-: | --- | --- | --- |
+| ✅ | Logitech K400 Plus wireless keyboard, with its USB receiver | Front | Keys, touchpad, two clicks and scrolling were received. The letters appeared on the TV |
 
 <details>
 <summary><b>Details: method</b></summary>
