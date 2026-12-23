@@ -53,7 +53,8 @@ def personalise(package,plan,backup,out,public,say=lambda text:None):
     text=lambda name,value,mode=F:(name,mode,value.encode())
     overlay=[text('etc/fstab','UUID='+plan['root_uuid']+' / ext4 defaults,noatime 0 1\n'),text('etc/lincstation-install.json',json.dumps(plan,indent=2)+'\n',P),
         ('root/.ssh',D,b''),('root/.ssh/authorized_keys',P,(public+'\n').encode()),('etc/ssh/ssh_host_ed25519_key',P,keys['installed'][0]),('etc/ssh/ssh_host_ed25519_key.pub',F,keys['installed'][1]),
-        text('etc/systemd/network/10-lincstation.link','[Match]\nDriver=r8169\n[Link]\nNamePolicy=\nName=eth0\nMACAddressPolicy=none\nMACAddress='+plan['factory_mac']+'\n'),
+        # After OpenMediaVault's own 10-netplan-eth0.link: only the first matching file counts.
+        text('etc/systemd/network/50-lincstation.link','[Match]\nDriver=r8169\n[Link]\nNamePolicy=\nName=eth0\nMACAddressPolicy=none\nMACAddress='+plan['factory_mac']+'\n'),
         text('etc/systemd/network/80-lincstation.network','[Match]\nName=eth0\n[Network]\nAddress='+net+'\nGateway='+plan['gateway']+'\nDNS='+plan['dns']+'\n'),
         text('etc/network/interfaces','auto lo\niface lo inet loopback\n\nauto eth0\niface eth0 inet static\n    address '+net+'\n    gateway '+plan['gateway']+'\n    dns-nameservers '+plan['dns']+'\n'),
         ('usr/local/share/doc/lincstation/README.md',F,guide),(lib+'resource.img',F,resource),(lib+'recovery_dtbo',F,stock['recovery_dtbo']),(lib+'init',X,inits['installed']),

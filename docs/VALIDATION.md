@@ -28,7 +28,8 @@ Tried once on the second E1, on 2026-12-22, with a development version. The assi
 - A newer Linux kernel than 6.12.113.
 - Repair through Rockchip maskrom mode, if both boot slots are lost.
 - Other LincOS versions, other E1 board revisions, NVMe disks.
-- Joining a Wi-Fi network, Bluetooth pairing.
+- Bluetooth pairing.
+- Wake-on-LAN from suspend.
 
 ## Command-line version on a second E1
 
@@ -85,7 +86,21 @@ The E1 uses a Realtek **RTL8822CS** module: Wi-Fi over SDIO (`mmc1`, ID `024c:c8
 - Across three consecutive reboots with all changes in place, `wlan0` and `hci0` came up automatically every time. Each boot took about 55–60 seconds, with no failed systemd units.
 - Wi-Fi firmware 9.9.15 loaded. A scan found 29 networks on both 2.4 GHz and 5 GHz, with signals up to −21 dBm.
 - Bluetooth firmware `0xb5d66dcb` and its config loaded. The controller `hci0` powered on, and a 12-second scan found 15 devices.
-- Not yet tested: joining a Wi-Fi network, throughput, Bluetooth pairing, and audio.
+- Not yet tested: Bluetooth pairing and audio.
+
+**Results on the second E1** (2026-12-23, OMV 8.9.4, 5 GHz network at about -57 dBm, Ethernet switched off):
+
+- Joining a WPA2 network from the OpenMediaVault web page worked, with a fixed address. The connection came back by itself after a restart.
+- Speed over SSH: about 3 MB/s from the NAS and 6.5 MB/s to the NAS. Switching off Wi-Fi power saving did not change the 3 MB/s. Ethernet is much faster: 92 MB/s when writing to a shared folder.
+- The kernel logged one `rtw88` warning, "firmware failed to ack driver for entering Deep Power mode". No loss of connection was seen.
+
+## Wake-on-LAN and the clock
+
+Tested on the second E1 on 2026-12-23, from power-off:
+
+- Magic packets to the Ethernet address, then to the Wi-Fi address, did not start the NAS. Wake-up was switched on for both cards, and packets sent before the power-off had reached the NAS.
+- The clock did start it: `rtcwake -d rtc0 -m no -s 330`, then `systemctl poweroff`.
+- In v1.0.0, a file of this project hid the Wake-on-LAN setting of OpenMediaVault for Ethernet. This is fixed in v1.0.1. The new file order was checked on the running NAS, without a restart or a new installation.
 
 ## Hardware video decoding
 

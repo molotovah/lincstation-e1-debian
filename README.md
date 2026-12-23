@@ -185,6 +185,15 @@ The assistant starts a small recovery system in the memory of the NAS, copies th
 </details>
 
 <details>
+<summary><b>Can I use Wi-Fi, or start the NAS from the network?</b></summary>
+
+Wi-Fi works, but it is slow: about 3 MB/s from the NAS in our test. Use a network cable for films and large copies. Set up Wi-Fi in OpenMediaVault, in **Network**, then **Interfaces**.
+
+Wake-on-LAN did not start the NAS when it was switched off, by cable or by Wi-Fi. Use the power button.
+
+</details>
+
+<details>
 <summary><b>Can I use a Mac?</b></summary>
 
 There is no ready-made program. With Python 3.13, run `pip install -r app/requirements.txt`, then `python app/main.py --cli backup`, `install` or `restore`.

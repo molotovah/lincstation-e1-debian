@@ -63,6 +63,7 @@ class Formats(unittest.TestCase):
         with tarfile.open(self.dir/'out/overlay.tar.gz') as t:
             self.assertEqual({(m.uid,m.gid) for m in t.getmembers()},{(0,0)});self.assertEqual(json.load(t.extractfile('./etc/lincstation-install.json')),plan);self.assertNotRegex(t.extractfile('./usr/local/share/doc/lincstation/README.md').read(),rb'@[A-Z_]+@')
             self.assertEqual(t.getmember('./etc/ssh/ssh_host_ed25519_key').mode,0o600)
+            links=[Path(n).name for n in t.getnames() if n.endswith('.link')];self.assertEqual(len(links),1);self.assertTrue('10-netplan-eth0.link'<links[0]<'99-default.link',links)
     def test_new_keys_are_usable(self):
         private,line=remote.new_key('me');key=remote.paramiko.Ed25519Key.from_private_key(io.StringIO(private));self.assertEqual(line,'ssh-ed25519 '+key.get_base64()+' me')
     def test_other_server_key_is_refused(self):
