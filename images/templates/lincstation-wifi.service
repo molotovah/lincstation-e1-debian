@@ -1,0 +1,20 @@
+[Unit]
+Description=Use the fast mode of the LincStation E1 Wi-Fi card
+DefaultDependencies=no
+After=local-fs.target systemd-udevd.service lincstation-disks.service systemd-modules-load.service sys-kernel-debug.mount
+Wants=network-pre.target
+# The card gets a new wlan0. systemd-networkd stops with an error if its socket saw the old one.
+Before=systemd-networkd.socket systemd-networkd.service netplan-wpa-wlan0.service network-pre.target shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=/sys/bus/platform/devices/fe2c0000.mmc
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=100
+# Restarting the card must not disturb the detection of the disks.
+ExecStartPre=-/usr/bin/udevadm settle --timeout=60
+ExecStart=/usr/local/sbin/lincstation-wifi start
+
+[Install]
+WantedBy=multi-user.target

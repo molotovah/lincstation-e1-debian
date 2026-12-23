@@ -1,0 +1,9 @@
+[Unit]
+Description=Change to a stronger Wi-Fi access point if the signal is weak
+ConditionPathExists=/sys/class/net/wlan0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lincstation-wifi roam
+LogLevelMax=notice
+SyslogLevel=notice

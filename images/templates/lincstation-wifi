@@ -1,0 +1,59 @@
+#!/bin/sh
+# LincStation E1 Wi-Fi.
+#   lincstation-wifi start    use the fast bus mode of the Wi-Fi card, and switch off its power saving (run at boot)
+#   lincstation-wifi roam     if the signal is weak, change to a clearly stronger access point of the same network
+#   lincstation-wifi status   show the bus speed and the connection
+# If the fast mode does not work, Wi-Fi stays in the slow mode of the plain Debian kernel.
+set -u
+HOST=fe2c0000.mmc
+DRIVER=/sys/bus/platform/drivers/dwmmc_rockchip
+DEV=wlan0
+
+clock() {
+    for m in "$DRIVER/$HOST"/mmc_host/mmc*; do
+        sed -n 's/^actual clock:[[:space:]]*\([0-9]*\).*/\1/p' "/sys/kernel/debug/${m##*/}/ios" 2>/dev/null
+    done
+}
+fast() { [ "$(clock | head -1)" -gt 50000000 ] 2>/dev/null; }
+restart_card() {
+    [ ! -e "$DRIVER/$HOST" ] || echo "$HOST" > "$DRIVER/unbind"
+    sleep 1
+    echo "$HOST" > "$DRIVER/bind"
+    for i in 1 2 3 4 5 6 7 8 9 10; do [ -e "/sys/class/net/$DEV" ] && return 0; sleep 1; done
+    return 1
+}
+signal() { iw dev "$DEV" link | awk '/signal:/{print $2}'; }
+
+case "${1:-status}" in
+start)
+    [ -e "/sys/bus/platform/devices/$HOST" ] || exit 0
+    if ! fast; then
+        if modprobe e1_sdio_1v8; then
+            if ! restart_card; then
+                echo "The Wi-Fi card did not start in the fast mode; going back to the slow mode." >&2
+                rmmod e1_sdio_1v8; restart_card
+            fi
+        else
+            echo "No Wi-Fi module for kernel $(uname -r): Wi-Fi stays slow. See docs/WIFI.md of the project." >&2
+        fi
+    fi
+    [ ! -e "/sys/class/net/$DEV" ] || iw dev "$DEV" set power_save off
+    echo "Wi-Fi bus: $(clock | head -1) Hz";;
+roam)
+    now=$(signal); [ -n "$now" ] || exit 0
+    [ "$now" -lt -67 ] || exit 0
+    wpa_cli -i "$DEV" scan >/dev/null || exit 0
+    sleep 6
+    ssid=$(wpa_cli -i "$DEV" status | sed -n 's/^ssid=//p'); [ -n "$ssid" ] || exit 0
+    # Columns, separated by tabs: address, frequency, signal, flags, name
+    best=$(wpa_cli -i "$DEV" scan_results | SSID=$ssid awk -F'\t' 'NR>1 && $5==ENVIRON["SSID"]{print $3, $1}' | sort -rn | head -1)
+    [ -n "$best" ] || exit 0
+    if [ "${best%% *}" -ge $((now + 10)) ]; then
+        echo "Signal $now dBm; changing to ${best#* } at ${best%% *} dBm"
+        wpa_cli -i "$DEV" roam "${best#* }" >/dev/null
+    fi;;
+status)
+    echo "bus:    $(clock | head -1) Hz (200000000 is fast, 50000000 is slow; needs root)"
+    iw dev "$DEV" get power_save; iw dev "$DEV" link;;
+*) echo "usage: lincstation-wifi start|roam|status" >&2; exit 2;;
+esac

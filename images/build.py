@@ -15,6 +15,7 @@ def build(out,version):
     require('VERSION_ID="13"' in Path('/etc/os-release').read_text(),'Debian 13 required')
     require(not out.exists(),'Choose a new output directory')
     require(sha(BASE/'board.dtb')==DTB_SHA,'Tested device tree mismatch')
+    require(sha(BASE/'e1_sdio_1v8.ko')==WIFI_SHA,'Tested Wi-Fi module mismatch')
     out.mkdir(parents=True);root=out/'rootfs';ram=out/'ram'
     env=dict(os.environ,DEBIAN_FRONTEND='noninteractive',LC_ALL='C')
     subprocess.run(['apt-get','update'],env=env,check=True)
@@ -52,9 +53,14 @@ def build(out,version):
     put('usr/local/sbin/lincstation-fan',(BASE/'templates/lincstation-fan').read_text(),0o755)
     put('etc/systemd/system/lincstation-fan.service',(BASE/'templates/lincstation-fan.service').read_text())
     put('etc/default/lincstation-fan',(BASE/'templates/lincstation-fan.default').read_text())
+    # The Wi-Fi fix; see docs/WIFI.md.
+    module=root/'lib/modules'/KERNEL/'updates/e1_sdio_1v8.ko';module.parent.mkdir(exist_ok=True);shutil.copy2(BASE/'e1_sdio_1v8.ko',module);module.chmod(0o644)
+    chroot('depmod',KERNEL);require(run('chroot',root,'modinfo','-k',KERNEL,'-F','vermagic','e1_sdio_1v8').split()[0]==KERNEL,'The Wi-Fi module is for another kernel')
+    put('usr/local/sbin/lincstation-wifi',(BASE/'templates/lincstation-wifi').read_text(),0o755)
+    for name in ('lincstation-disks.service','lincstation-wifi.service','lincstation-wifi-roam.service','lincstation-wifi-roam.timer'):put('etc/systemd/system/'+name,(BASE/'templates'/name).read_text())
     put('usr/local/bin/lincstation-help',(BASE/'templates/lincstation-help').read_text(),0o755)
     put('etc/update-motd.d/90-lincstation',(BASE/'templates/lincstation-motd').read_text(),0o755)
-    chroot('systemctl','enable','ssh','systemd-networkd','systemd-resolved','systemd-timesyncd','lincstation-boot-success','lincstation-fan')
+    chroot('systemctl','enable','ssh','systemd-networkd','systemd-resolved','systemd-timesyncd','lincstation-boot-success','lincstation-fan','lincstation-disks','lincstation-wifi','lincstation-wifi-roam.timer')
     (root/'run/sshd').mkdir(exist_ok=True)
     # Check the SSH configuration, then remove the host keys: the app gives every NAS its own.
     chroot('ssh-keygen','-A');chroot('/usr/sbin/sshd','-t')
@@ -103,7 +109,7 @@ def build(out,version):
     for d in (root,ram):
         for f in (d/'etc/ssh').glob('ssh_host_*'):f.unlink()
     subprocess.run(['chroot',str(ram),'/usr/bin/python3','-c','import json,hashlib,zlib,subprocess;print("RAM Python validated")'],check=True)
-    for name in ('recovery-init','installed-init'):subprocess.run([str(ram/'bin/busybox'),'sh','-n',str(BASE/'templates'/name)],check=True)
+    for name in ('recovery-init','installed-init','lincstation-wifi'):subprocess.run([str(ram/'bin/busybox'),'sh','-n',str(BASE/'templates'/name)],check=True)
     for d in ram.rglob('*'):
         if d.is_dir() and not d.is_symlink():d.chmod(0o755)
     (ram/'root').chmod(0o700);(ram/'root/.ssh').chmod(0o700);(ram/'tmp').chmod(0o1777)

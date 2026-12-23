@@ -20,6 +20,13 @@ class Formats(unittest.TestCase):
         def call(service,method,params):calls.append((method,params));return state.get(method)
         self.assertEqual(finish_omv.watch_disks(call),1);written={m:p for m,p in calls if m.startswith(('set','apply'))}
         self.assertEqual((written['setDeviceSettings']['devicefile'],written['setScheduledTest']['devicefile'],written['setSettings']['enable'],written['applyChanges']['modules']),('/dev/disk/by-id/a','/dev/disk/by-id/a',True,['smartmontools']))
+    def test_wifi_module(self):
+        images=APP.parent/'images';module=(images/'e1_sdio_1v8.ko').read_bytes();self.assertEqual(hashlib.sha256(module).hexdigest(),lib.WIFI_SHA)
+        self.assertIn(b'vermagic='+lib.KERNEL.encode()+b' ',module)
+        units=[p.name for p in (images/'templates').iterdir() if p.name.startswith(('lincstation-wifi','lincstation-disks')) and p.suffix in ('.service','.timer')];self.assertEqual(len(units),4)
+        for script in (images/'build.py',APP.parent/'sources/wifi/install.sh'):
+            text=script.read_text(encoding='utf-8')
+            for unit in units:self.assertIn(unit,text)
     def test_tracker(self):
         now=[0.0];t=tracker.Tracker(lambda:now[0]);t.plan(['Reading LincOS','Copying LincOS to this PC','Starting LincOS again']);t.step(1,3,'Reading LincOS');now[0]=60
         t.step(2,3,'Copying LincOS to this PC');self.assertEqual(t.lengths,[60]);self.assertEqual(t.left(),32*60);shares=[]

@@ -1,0 +1,18 @@
+[Unit]
+# With a mirror, udev can look at one disk just before the other is known, and leave it marked "not ready".
+# The volume is then not mounted. Once all disks are known, look again at those marked this way.
+Description=Check again the Btrfs disks that were not ready
+DefaultDependencies=no
+After=systemd-udevd.service systemd-udev-trigger.service
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=75
+ExecStart=-/usr/bin/udevadm settle --timeout=60
+ExecStart=/usr/bin/udevadm trigger --subsystem-match=block --property-match=ID_BTRFS_READY=0
+
+[Install]
+WantedBy=multi-user.target

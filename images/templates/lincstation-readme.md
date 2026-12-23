@@ -35,7 +35,10 @@ The built-in Realtek RTL8822CS works on 2.4 and 5 GHz Wi-Fi and Bluetooth.
 - To join one, use OMV's *Network → Interfaces* page.
 - `bluetoothctl` handles Bluetooth: `power on`, `scan on`, `pair`, `connect`.
 
-Joining Wi-Fi networks and pairing Bluetooth devices haven't been tested on the E1 yet.
+- `sudo lincstation-wifi status` shows the speed of the Wi-Fi card's bus: 200000000 Hz is normal, 50000000 Hz is slow.
+- For faster Wi-Fi reading, choose the `performance` governor in OMV's *System → Power Management*. The NAS then uses a little more power.
+
+A network cable is still much faster. Pairing Bluetooth devices hasn't been tested on the E1 yet.
 
 ## Updates
 
@@ -59,6 +62,7 @@ The Linux kernel stays at the version tested on the E1: updates don't change it.
 | `lincstation-help` | Show this guide |
 | `lincstation-fan status` | Fan profile, temperatures, fan speed |
 | `sudo lincstation-fan quiet\|balanced\|performance` | Change the fan profile |
+| `sudo lincstation-wifi status` | Wi-Fi bus speed, access point and signal |
 | `sudo smartctl -a /dev/sda` | Drive health (also `/dev/sdb`) |
 | `sudo lincstation-update-kernel --recovery` | Boot RAM recovery next time |
 | `systemctl --failed` | Show any failed services |

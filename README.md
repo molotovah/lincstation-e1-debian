@@ -187,7 +187,9 @@ The assistant starts a small recovery system in the memory of the NAS, copies th
 <details>
 <summary><b>Can I use Wi-Fi, or start the NAS from the network?</b></summary>
 
-Wi-Fi works, but it is slow: about 3 MB/s from the NAS in our test. Use a network cable for films and large copies. Set up Wi-Fi in OpenMediaVault, in **Network**, then **Interfaces**.
+Yes. Set up Wi-Fi in OpenMediaVault, in **Network**, then **Interfaces**. In our test it reached about 16 MB/s to the NAS and 4 to 8 MB/s from the NAS. Use a network cable for large copies and 4K films: it is much faster.
+
+With v1.0.1 or older, Wi-Fi is about three times slower. You can [add the fix](docs/WIFI.md#add-the-fix-to-a-nas-that-is-already-installed) without installing again.
 
 Wake-on-LAN did not start the NAS when it was switched off, by cable or by Wi-Fi. Use the power button.
 

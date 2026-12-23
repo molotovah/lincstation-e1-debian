@@ -14,7 +14,7 @@ app/stockimage.py   reads partitions from a full eMMC backup
 app/nas/            programs sent to the NAS; device.py is the only one that writes partitions
 images/build.py     builds the generic Linux images (Debian 13 container, root)
 images/templates/   files placed in those images
-sources/            device tree source of images/board.dtb
+sources/            sources of images/board.dtb and of images/e1_sdio_1v8.ko (Wi-Fi, see docs/WIFI.md)
 tests/              unit tests, and the three tasks on a simulated NAS
 ```
 
