@@ -61,7 +61,7 @@ Copy of a 5.92 GB file with Windows to a shared folder, after the cable had been
 | Cable first | 116 s | 51 MB/s | Wi-Fi for the first minute, because Windows remembered the old path, then both |
 | Cable first, without multichannel | 89 s | 66 MB/s | Cable only |
 
-The cable was then unplugged for 31 seconds: the NAS used it again as soon as it was back.
+The cable was then unplugged for 31 seconds: the NAS used it again as soon as it was back. After a restart, the three settings were active and the cable was still first.
 
 ## Add the fix to a NAS that is already installed
 
