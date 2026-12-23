@@ -17,6 +17,7 @@
 | ✅ | [Processor, memory, disk bays](#hardware-check) | 2 | No error |
 | ✅ | [USB ports](#usb-ports) | 2 | Reading and writing on all three, and a wireless keyboard |
 | ✅ | [Wi-Fi](#wi-fi) | 1, 2 | 2.4 and 5 GHz. [Speed fixed](WIFI.md) in v1.0.2 |
+| ✅ | [Cable and Wi-Fi together](#wi-fi) | 2 | The cable is used first, after v1.0.3 |
 | 🟡 | [Bluetooth](#bluetooth) | 2 | Pairing and sound, with extra software |
 | 🟡 | [HDMI](#hdmi-picture-and-sound) | 2 | Up to 4K at 30 Hz, with stereo sound |
 | 🟡 | [Video decoding](#hardware-video-decoding) | 1, 2 | H.264 in 1080p at 30 fps. No H.265 |
@@ -35,7 +36,7 @@
 | **Disks and USB** | NVMe disks · other USB devices than a stick and a keyboard |
 | **Network** | 2.5 Gbit/s on unit 2: its network runs at 1 Gbit/s |
 | **Screen and sound** | A desktop and 3D graphics on unit 2 · 4K at 60 Hz · surround sound |
-| **Bluetooth** | Headphones and speakers · keyboards and mice |
+| **Bluetooth** | Keyboards and mice |
 | **Fan** | Disk temperatures under a long load with the quieter curve |
 
 ---
@@ -151,6 +152,7 @@ No error was seen, and every file had the same SHA-256 when read back.
 | ✅ | Networks | 1, 2 | Found on 2.4 and 5 GHz |
 | ✅ | Joining a WPA2 network from the OpenMediaVault page | 2 | Worked with a fixed address, and came back after a restart |
 | ✅ | Speed | 2 | Slow with v1.0.1, fixed in v1.0.2: see [Slow Wi-Fi](WIFI.md) |
+| ✅ | Cable unplugged for 31 seconds, with Wi-Fi on | 2 | The NAS used the cable again, with the [fix made after v1.0.3](WIFI.md#cable-and-wi-fi-together) |
 
 The new images that include the speed fix have not been installed on a real NAS yet.
 
@@ -200,6 +202,7 @@ The E1 uses a Realtek **RTL8822CS** module (`rtl8822cs` in the stock Android dev
 | ✅ | Finding devices | 1, 2 | 15 devices in 12 seconds on unit 1, four on unit 2 |
 | ✅ | Pairing with an iPhone | 2 | Passed, with a code to confirm |
 | 🟡 | Music from the iPhone, played on a TV by the NAS | 2 | Sound, volume and pause worked, with extra software |
+| 🟡 | Sound from the NAS to headphones | 2 | 23 min 30 s without interruption, with extra software |
 
 <details>
 <summary><b>Details</b></summary>
@@ -207,6 +210,7 @@ The E1 uses a Realtek **RTL8822CS** module (`rtl8822cs` in the stock Android dev
 - **Firmware:** `0xb5d66dcb` and its config loaded on unit 1.
 - **Pairing** (2026-12-23): done through `bluetoothctl`. Without sound software, the iPhone disconnected just after, because the NAS offered no service that it could use.
 - **Music** (2026-12-23): the packages `bluez-alsa-utils` and `alsa-utils` were added, then removed. The iPhone used the NAS as a speaker (SBC, 44.1 kHz, 328 kbit/s), and the NAS sent the sound to the TV over HDMI. The user checked it by ear, and the logs showed no error. The recorded playback was short, about 35 seconds.
+- **Headphones** (2026-12-23): SteelSeries Arctis Nova Pro Wireless, with the same packages (SBC, 44.1 kHz, 328 kbit/s). The NAS played a loop of soft notes. The link was up in all 94 checks, one every 15 seconds, and no underrun was logged. During this time, a 5.92 GB copy to the NAS used the cable and Wi-Fi, and the user heard no interruption. These headphones have no volume control for Bluetooth.
 
 </details>
 

@@ -32,7 +32,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | :-: | --- | --- |
 | 🟡 | **HDMI picture and sound** | Clean picture on a 4K TV, in 1080p at 60 Hz and in 4K at 30 Hz, with stereo sound. The assistant installs no desktop and no video player |
 | 🟡 | **Hardware video decoding** | H.264 in 1080p at 30 images per second, checked on both units, in programs that support it. It is too slow for 60 images per second. The decoder also lists MPEG-2 and VP8 |
-| 🟡 | **Bluetooth** | Paired with an iPhone, and played its music on a TV through the NAS. This needs extra software that the assistant does not install. Bluetooth headphones and speakers are not tested |
+| 🟡 | **Bluetooth** | Paired with an iPhone, and played its music on a TV through the NAS. This needs extra software that the assistant does not install. It also played 23 minutes of sound to Bluetooth headphones, without interruption |
 
 **Does not work, or is not tested**
 
@@ -227,7 +227,7 @@ The assistant starts a small recovery system in the memory of the NAS, copies th
 
 Set it up in OpenMediaVault, in **Network**, then **Interfaces**. For the best speed, also choose the `performance` governor in **System**, then **Power Management**. Use a network cable for large copies and 4K films: it is much faster.
 
-With v1.0.1 or older, Wi-Fi is about two to three times slower. You can [add the fix](docs/WIFI.md#add-the-fix-to-a-nas-that-is-already-installed) without installing again.
+With v1.0.1 or older, Wi-Fi is about two to three times slower. Up to v1.0.3, the NAS can also stay on Wi-Fi after the cable was unplugged and plugged in again: restart it, or use only one of the two. You can [add the fixes](docs/WIFI.md#add-the-fix-to-a-nas-that-is-already-installed) without installing again.
 
 </details>
 
@@ -250,7 +250,7 @@ GitHub builds it from the source code on this page. `SHA256SUMS.txt`, on the [re
 | Document | Content |
 | --- | --- |
 | [What was tested](docs/VALIDATION.md) | Results on real devices, and what is not tested |
-| [Slow Wi-Fi](docs/WIFI.md) | The cause, the fix and the results |
+| [Slow Wi-Fi](docs/WIFI.md) | The causes, the fixes and the results, also with cable and Wi-Fi together |
 | [AGENTS.md](AGENTS.md) | For developers |
 | [THIRD-PARTY.md](THIRD-PARTY.md) | Parts made by others, and their licences |
 
