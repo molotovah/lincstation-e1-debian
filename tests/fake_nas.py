@@ -69,7 +69,7 @@ class Nas:
         try:bootimg.unpack(content);complete=content in self.written
         except ValueError:complete=False
         return None if not complete else 'recovery' if b' ro panic=15' in head else 'installed'
-    written=()
+    written=();settings=None;refuse=False
     def probe(self):
         a,b=self.slots();return dict(stock=self.mode=='stock',device='/dev/mmcblk0',emmc_cid=CID,emmc_size=len(self.image),root_size=SIZES[19],root_partuuid=ROOT,factory_mac='02:00:00:00:00:01',boot_id='boot'+str(self.boots),cmdline='androidboot.slot_suffix=_'+self.slot,slot_a=a,slot_b=b)
     # ---- commands
@@ -87,7 +87,7 @@ class Nas:
             data=real_padded(nas.local(image));assert digest(data)==record['padded_sha256'];nas.written=(*nas.written,data);target=nas.local(path);old=target.read_bytes()
             target.write_bytes(data[:4096]+old[4096:]);nas.event('half image');target.write_bytes(data)
         def process(cmd,**k):
-            if cmd[0]=='mkfs.ext4':nas.event('mkfs');nas.part(19).write_bytes(b'garbage!'*(SIZES[19]//8));shutil.rmtree(nas.dir/'mnt',ignore_errors=True);(nas.dir/'mnt').mkdir()
+            if cmd[0]=='mkfs.ext4':nas.event('mkfs');nas.settings=None;nas.part(19).write_bytes(b'garbage!'*(SIZES[19]//8));shutil.rmtree(nas.dir/'mnt',ignore_errors=True);(nas.dir/'mnt').mkdir()
             elif cmd[0]=='tar':
                 with tarfile.open(nas.local(cmd[cmd.index('-xzf')+1])) as t:t.extractall(nas.dir/'mnt',filter='tar')
             elif cmd[0]=='e2fsck':nas.part(19).write_bytes(b'debian!!'*(SIZES[19]//8))
@@ -119,6 +119,12 @@ class Nas:
             return gzip.compress(data,1),json.dumps({'bytes':len(data),'sha256':digest(data)})
         if command=='lincstation-update-kernel --recovery':assert self.mode=='installed';self.set_slots([14,0,1,0],[15,0,1,0]);return b'',''
         if 'reboot' in command:self.boot();return b'',''
+        if m:=re.search(r'omv_settings.py (save|load)',command):
+            assert self.mode=='installed'
+            if m[1]=='save':return json.dumps(self.settings and dict(emmc_cid=CID,config=self.settings,plugins=[])).encode(),'log'
+            if self.refuse:return json.dumps(dict(ok=False,reason='test')).encode(),'log'
+            self.settings=json.loads(stdin)['config'];return b'{"ok": true}','log'
+        if 'finish_omv.py' in command:self.settings=self.settings or 'new'
         if 'finish_omv.py' in command:assert self.mode=='installed';return b'Setting up openmediavault\n',''
         if command.startswith(('umask','sfdisk','python3 -c','for d in')):return b'',''
         raise AssertionError(command)

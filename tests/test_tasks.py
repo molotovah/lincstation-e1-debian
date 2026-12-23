@@ -18,6 +18,18 @@ class Tasks(unittest.TestCase):
             run('restore');self.original(nas)
             # A second installation must work with the same folder and backup.
             run('install');self.assertEqual(nas.mode,'installed')
+    def test_settings_come_back(self):
+        with world(self.dir) as (nas,run,folder):
+            result,ui=run('install');self.assertEqual(nas.settings,'new');self.assertNotIn('Put your settings back?',ui.asked);nas.settings='mine'
+            run('install');self.assertEqual(nas.settings,'mine') # Nothing to do: the settings in use stay.
+            run('restore');self.original(nas);result,ui=run('install');self.assertIn('Put your settings back?',ui.asked);self.assertEqual(nas.settings,'mine');self.assertIn('settings are back',result['text'])
+            nas.settings='later';_,ui=run('install');self.assertEqual((nas.settings,ui.asked),('later',[]))
+            # The latest settings are saved, and the older copy is kept.
+            run('restore');self.assertEqual(len(list(folder.glob('omv-settings.json-old-*'))),1);run('install');self.assertEqual(nas.settings,'later')
+    def test_settings_refused_or_failed(self):
+        with world(self.dir) as (nas,run,folder):
+            run('install');nas.settings='mine';run('restore');nas.refuse=True;result,_=run('install');self.assertEqual(nas.settings,'new');self.assertIn('could NOT',result['text']);self.assertIn('Password',result['copy'])
+            nas.refuse=False;result,_=run('install');self.assertEqual(nas.settings,'mine') # The same task tries again.
     def test_folder_can_be_moved(self):
         with world(self.dir) as (nas,run,folder):
             run('install');import json;f=folder/'backup/manifest.json';d=json.loads(f.read_text());d['offline']['file']='C:\\Users\\Someone\\backup\\emmc-full-offline.img.gz';f.write_text(json.dumps(d));run('restore');self.original(nas)
@@ -72,5 +84,8 @@ class Tasks(unittest.TestCase):
     def installed(self,nas):self.assertEqual((nas.mode,nas.slot),('installed','a'))
     def test_interrupted_backup(self):self.interrupted('backup',[],self.original)
     def test_interrupted_install(self):self.interrupted('install',[],self.installed)
+    def test_interrupted_second_install(self):
+        def check(nas):self.installed(nas);self.assertEqual(nas.settings,'new')
+        self.interrupted('install',['install','restore'],check)
     def test_interrupted_restore(self):self.interrupted('restore',['install'],self.original)
 if __name__=='__main__':unittest.main()

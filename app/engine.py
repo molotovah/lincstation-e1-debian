@@ -63,6 +63,7 @@ def run(task,folder,address,password,ui):
         except (EOFError,remote.paramiko.SSHException) as e:raise RuntimeError('The connection to the NAS was lost.') from e
         finally:e1lib.HOOK=None;job.close()
 def has_backup(folder):return (Path(folder)/'backup/emmc-full-offline.img.gz').is_file() and (Path(folder)/'plan.json').is_file()
+SETTINGS='omv-settings.json'
 def last_copy(folder):
     """Date of the last checked copy of the present backup, or None."""
     try:
@@ -274,7 +275,7 @@ print(json.dumps({'bytes':n,'sha256':h.hexdigest()}),file=sys.stderr)
         self.write('finish-restore',slots=slots)
     def second_recovery(self):self.verify_critical();verify_full(self.full());self.send_image();self.write('stage-b');self.restart('recovery','b')
     def write_linux(self):
-        manifest=self.manifest;(self.folder/'LOGIN.txt').unlink(missing_ok=True)
+        manifest=self.manifest;[(self.folder/n).unlink(missing_ok=True) for n in ('LOGIN.txt','omv-settings-done.json')]
         with zipfile.ZipFile(self.package(manifest['version'])) as z,z.open('rootfs.tar.gz') as f:
             def parts():
                 done=0
@@ -305,6 +306,35 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
 """
         self.session.run('python3 -c '+shlex.quote(check),feed=secret);c=self.read('credentials.json')
         self.private('LOGIN.txt',f"OpenMediaVault on your LincStation E1\n\nAddress:  http://{plan['nas_ip']}/\nOr:       http://lincstation.local/ (easier, works on most PCs)\nUser:     admin\nPassword: {c['admin']}\n\nConsole and SSH user: {plan['user']}\nPassword: {c['console']}\nSSH key:  {self.folder/'owner-key'}\n")
+    # ---- the settings of OpenMediaVault
+    def settings_tool(self,action,feed=None):
+        where='/tmp/e1-settings-'+self.plan['run_id'];self.session.run('umask 077; mkdir -p '+where)
+        for name in ('omv_settings.py','finish_omv.py','e1lib.py'):self.session.put((NAS/name).read_bytes(),where+'/'+name)
+        code,out,errors=self.session.run('python3 '+where+'/omv_settings.py '+action,feed=feed,check=False)
+        with (self.folder/'install.log').open('a',encoding='utf-8') as log:log.write(errors+'\n')
+        require(code==0,(errors.splitlines() or ['The NAS reported an error.'])[-1]);return json.loads(out.splitlines()[-1])
+    def save_settings(self):
+        try:
+            found=self.settings_tool('save')
+            if found is None:return # OpenMediaVault was not completely installed.
+            require(found['emmc_cid']==self.plan['emmc_cid'] and found['config'],'The copy is not complete.')
+        except (RuntimeError,ValueError,KeyError,IndexError) as e:
+            require(self.ui.ask('yesno','The settings could not be saved','Reason: '+str(e)+'\n\nGo back to LincOS without a copy of the OpenMediaVault settings?'),'Nothing was erased. You cancelled.');return
+        text=json.dumps(dict(found,date=time.strftime('%Y-%m-%d')),indent=1)+'\n';self.private(SETTINGS+'.partial',text)
+        require(json.loads((self.folder/(SETTINGS+'.partial')).read_text(encoding='utf-8'))['config']==found['config'],'The settings were not written correctly on this PC.')
+        self.set_aside(SETTINGS);(self.folder/(SETTINGS+'.partial')).rename(self.folder/SETTINGS)
+    def want_settings(self):
+        """Ask once for each installation."""
+        if not (self.folder/SETTINGS).is_file():return False
+        found=self.read(SETTINGS);text='The assistant saved the settings of OpenMediaVault on '+found['date']+'.\n\nPut them back after the installation? This covers shared folders, users with their passwords, network and scheduled tasks. It does not cover plugins and files that you changed by hand.'
+        if found.get('plugins'):text+='\n\nPlugins to install again yourself: '+', '.join(found['plugins'])
+        return self.ui.ask('yesno','Put your settings back?',text)
+    def load_settings(self):
+        self.ui.progress(None,'OpenMediaVault applies your settings');result=self.settings_tool('load',(self.folder/SETTINGS).read_bytes())
+        if result['ok']:self.settings_note='Your OpenMediaVault settings are back.';self.settings_done('restored')
+        else:self.settings_note='Your settings could NOT be put back: '+result['reason']+'. OpenMediaVault has its default settings. Your copy is still in the backup folder: choose the same task again to retry.'
+    settings_note=''
+    def settings_done(self,answer):save(self.folder/'omv-settings-done.json',dict(answer=answer))
     def select_recovery(self):self.session.run('lincstation-update-kernel --recovery');self.restart('recovery','b')
     def recovery_in_a(self):self.verify_critical();verify_full(self.full());self.send_image();self.write('recovery-a');self.restart('recovery','a')
     def check_backup(self):
@@ -342,7 +372,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
         return self.saved()
     def saved(self):return dict(text='LincOS is saved on this PC and runs on your NAS as before.\n\nWe advise a second copy of the backup, on a USB disk, a network share or in the cloud.')
     def install(self):
-        mode=self.start();fresh=False
+        mode=self.start();fresh=False;finished=mode=='installed' and (self.folder/'LOGIN.txt').is_file()
         if mode=='stock':
             self.prepare_stock()
             if self.full():
@@ -351,18 +381,23 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
             text='The assistant replaces LincOS with OpenMediaVault.\n\nThis erases LincOS, its settings, its apps, and files kept in the internal memory of the NAS. '
             text+='The assistant does not write to your hard disks, but OpenMediaVault may not be able to read them. Copy important files elsewhere first.\n\nA checked copy of LincOS on this PC lets you go back. Restoring worked on the test NAS, but it is not rehearsed on yours.'
             require(self.ui.ask('erase','Replace LincOS?',text),'Nothing was erased. You cancelled the installation.')
+        wanted=not (finished and (self.folder/'omv-settings-done.json').is_file()) and self.want_settings()
         if fresh:self.original_slots();self.set_aside('backup','build')
         copy=None if self.full() else (*self.COPY,self.copy_all)
         last=[('Writing Linux to the NAS','LincOS is erased now. The backup stays on this PC.',self.write_linux),('Installing OpenMediaVault','About 15 minutes.',self.install_omv)]
         second=('Preparing the safety net','The recovery system stays on the NAS, in case Linux does not start.',self.second_recovery)
         if mode=='stock':todo=self.backup_phases()+[copy,second]+last
-        elif mode=='installed':todo=[] if (self.folder/'LOGIN.txt').is_file() else last[1:]
+        elif mode=='installed':todo=[] if finished else last[1:]
         elif self.slot=='a':
             # Without a full copy, only an untouched LincOS may be copied: copy_all checks that.
             todo=[copy,second]+last
         else:require(self.full(),'No backup of LincOS in this folder. Choose the folder used the first time.');todo=last
-        self.phases(todo);c=self.read('credentials.json');ip=self.plan['nas_ip'];text='OpenMediaVault is ready. Log in with the user and password below. They are also in LOGIN.txt, in your backup folder.\n\nEasy address: http://lincstation.local/'
+        if wanted:todo=todo+[('Putting your settings back','Shared folders, users and network. About 5 minutes.',self.load_settings)]
+        self.phases(todo)
+        if not wanted and not (self.folder/'omv-settings-done.json').is_file():self.settings_done('new')
+        c=self.read('credentials.json');ip=self.plan['nas_ip'];text='OpenMediaVault is ready. Log in with the user and password below. They are also in LOGIN.txt, in your backup folder.\n\nEasy address: http://lincstation.local/'
         disks=self.session.run('for d in /dev/sd?; do [ -b $d ] && { echo "DISK $d"; smartctl -i -A $d; }; done',check=False)[1].decode(errors='replace');lines=disks_report(disks)
+        if self.settings_note:text+='\n\n'+self.settings_note
         if lines:text+='\n\nHealth of your disks:\n'+'\n'.join(lines)
         text+='\n\nWe advise a second copy of the backup, on a USB disk, a network share or in the cloud.'
         text+='\n\nOpenMediaVault now watches the health of your disks and installs security updates by itself.' if lines else '';return dict(text=text,copy={'User':'admin','Password':c['admin']},open=('Open OpenMediaVault','http://'+ip+'/'))
@@ -374,8 +409,9 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
         elif mode=='recovery' and self.slot=='a' and self.hashes(12)[12]==self.record['critical']['boot_b.img']['sha256']:
             self.phases([(back[0],back[1],self.leave_recovery)]) # LincOS was not erased yet, or is already written back.
         else:
-            require(self.ui.ask('erase','Go back to LincOS?','The assistant puts LincOS back as it was on the day of the backup.\n\nThis erases OpenMediaVault, its settings, and files kept in the internal memory of the NAS. The assistant does not write to your hard disks.'),'Nothing was erased. You cancelled.')
+            require(self.ui.ask('erase','Go back to LincOS?','The assistant puts LincOS back as it was on the day of the backup.\n\nThis erases OpenMediaVault and files kept in the internal memory of the NAS. A copy of the OpenMediaVault settings is saved on this PC first. The assistant does not write to your hard disks.'),'Nothing was erased. You cancelled.')
+            keep=('Saving your settings','Copying the OpenMediaVault settings to this PC.',self.save_settings) if mode=='installed' else None
             first=('Starting the recovery system','The NAS restarts.',self.select_recovery) if mode=='installed' else None
             second=('Preparing the safety net','The NAS restarts once more.',self.recovery_in_a) if mode=='installed' or self.slot=='b' else None
-            self.phases([first,second]+write)
+            self.phases([keep,first,second]+write)
         return dict(text='LincOS is back on your NAS, as it was on the day of the backup.',open=('Open LincOS','http://'+self.host+':50080/'))
