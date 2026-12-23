@@ -4,6 +4,46 @@ Replace LincOS with **OpenMediaVault 8** on your LincStation E1, and go **back t
 
 <img src="docs/images/app-1-home.png" width="640" alt="The assistant: Back up LincOS, Install OpenMediaVault, Go back to LincOS">
 
+**[What works](#what-works)** · **[Download](#download)** · **[Guide](#guide)** · **[Problems](#problems)** · **[Questions](#questions)**
+
+> [!WARNING]
+> This is an experimental project made by volunteers, not by LincStation. It was tested on very few devices, and a mistake can make the NAS unusable. Continue only if you accept that risk.
+
+## What works
+
+Checked on real LincStation E1 units, with OpenMediaVault installed.
+
+| | Feature | Result |
+| :-: | --- | --- |
+| ✅ | **Both disk bays** | Two disks in a mirror, checked without error |
+| ✅ | **Network cable** | 92 MB/s to a shared folder on a 1 Gbit/s network. The first unit also ran at 2.5 Gbit/s |
+| ✅ | **Wi-Fi**, 2.4 and 5 GHz | 13 MB/s to the NAS and 7 MB/s from the NAS, with a Windows copy on 5 GHz and the [best settings](#questions) |
+| ✅ | **Fan control** | Follows the temperature, with three profiles: quiet, balanced and performance |
+| ✅ | **Front lights** | One light for each disk, and one for the network cable |
+| ✅ | **Power button** | One short press shuts the NAS down cleanly |
+| ✅ | **Power cut** | The NAS starts again by itself when the power comes back |
+| ✅ | **Start at a set time** | The internal clock can start the NAS when it is off |
+| ✅ | **Return to LincOS** | LincOS came back from its backup, on the same NAS |
+
+**Works with extra software or limits**
+
+| | Feature | Limit |
+| :-: | --- | --- |
+| 🟡 | **HDMI screen and graphics** | Tested at 1080p on the first unit, with a desktop that the assistant does not install |
+| 🟡 | **Hardware video decoding** | Tested with H.264 at 1080p on the first unit, in programs that support it. The decoder also lists MPEG-2 and VP8 |
+| 🟡 | **Bluetooth** | Finds devices. Pairing is not tested |
+
+**Does not work, or is not tested**
+
+| | Feature | Why |
+| :-: | --- | --- |
+| ❌ | **Start from the network** (Wake-on-LAN) | The network card has no link when the NAS is off |
+| ❌ | **Standby** | The NAS froze in our test. Do not use the standby modes of OpenMediaVault |
+| ❌ | **Hardware decoding of H.265, VP9 and 4K H.264** | Not available with this Linux kernel |
+| ❔ | **NVMe disks and USB ports** | Not tested yet |
+
+All results, with their conditions: [What was tested](docs/VALIDATION.md). The Wi-Fi speed needs v1.0.2 or newer, and the lights need v1.0.3 or newer.
+
 ## Download
 
 | Your PC | File to download |
@@ -13,10 +53,7 @@ Replace LincOS with **OpenMediaVault 8** on your LincStation E1, and go **back t
 
 You need only this one file. The assistant downloads the rest by itself.
 
-> [!WARNING]
-> This is an experimental project made by volunteers, not by LincStation. It was tested on very few devices, and a mistake can make the NAS unusable. Continue only if you accept that risk. See [what was tested](docs/VALIDATION.md).
-
-## Contents
+## Guide
 
 | | I want to… | Time | What is erased |
 | :-: | --- | --- | --- |
@@ -34,7 +71,7 @@ The assistant never writes to your hard disks.
 
 ### 1.1 Check what you need
 
-- [ ] A **LincStation E1**, connected to your internet box with a **network cable**. Wi-Fi is not enough.
+- [ ] A **LincStation E1**, connected to your internet box with a **network cable**. Wi-Fi is not enough for the installation.
 - [ ] A **PC** connected to the same internet box, with **30 GB** of free space.
 - [ ] A **copy of your important files** somewhere other than the NAS.
 - [ ] If possible, a **USB disk**, a **network folder** or a **cloud folder**, for a second copy of the backup.
@@ -133,7 +170,7 @@ This password gives full control of the NAS. Do not share it.
 | --- | --- |
 | Security updates install by themselves | Create your shared folders and users, with the [official guide](https://docs.openmediavault.org/en/stable/) |
 | The health of the disks present is watched, with a short test every Sunday | If a disk shows **WARNING** on the last page, replace it |
-| The fan is controlled | Set your internet box to always give the NAS the same address ("DHCP reservation" or "static lease") |
+| The fan and the front lights work | Set your internet box to always give the NAS the same address ("DHCP reservation" or "static lease") |
 
 > [!WARNING]
 > Do not open the NAS to the internet. Its Linux kernel, the heart of the system, stays at the version tested on the E1 and gets no security fixes.
@@ -162,7 +199,7 @@ In most cases: open the assistant and choose **the same task** again. It continu
 
 | What you see | What to do |
 | --- | --- |
-| It does not come back after 5 minutes | Unplug its **power cable**, wait 10 seconds, plug it in and switch it on. The front button is not enough. Then click **Retry** |
+| It does not come back after 5 minutes | Unplug its **power cable**, wait 10 seconds, and plug it in again. If it does not start by itself, press the front button. Then click **Retry** |
 | The assistant cannot find it | Check the network cable. Type the address you use in your browser, without `http://` and without `:50080` |
 | LincOS refuses the password | On the Console page, click **Reset** and use the new password |
 
@@ -175,7 +212,7 @@ In most cases: open the assistant and choose **the same task** again. It continu
 | "This PC has no space left" | Delete some files on the PC, then choose the same task again |
 | It stops again at the same place | [Open an issue](https://github.com/molotovah/lincstation-e1-debian/issues) and copy the message. **Never send your backup folder** |
 
-## More information
+## Questions
 
 <details>
 <summary><b>How does it protect my NAS?</b></summary>
@@ -185,13 +222,11 @@ The assistant starts a small recovery system in the memory of the NAS, copies th
 </details>
 
 <details>
-<summary><b>Can I use Wi-Fi, or start the NAS from the network?</b></summary>
+<summary><b>How do I use Wi-Fi?</b></summary>
 
-Yes. Set up Wi-Fi in OpenMediaVault, in **Network**, then **Interfaces**. In our test it reached about 16 MB/s to the NAS and 4 to 8 MB/s from the NAS. Use a network cable for large copies and 4K films: it is much faster.
+Set it up in OpenMediaVault, in **Network**, then **Interfaces**. For the best speed, also choose the `performance` governor in **System**, then **Power Management**. Use a network cable for large copies and 4K films: it is much faster.
 
-With v1.0.1 or older, Wi-Fi is about three times slower. You can [add the fix](docs/WIFI.md#add-the-fix-to-a-nas-that-is-already-installed) without installing again.
-
-The NAS cannot be started from the network: its network card has no link when the NAS is off. Use the power button. Do not use the standby modes of OpenMediaVault: the NAS froze in our test.
+With v1.0.1 or older, Wi-Fi is about two to three times slower. You can [add the fix](docs/WIFI.md#add-the-fix-to-a-nas-that-is-already-installed) without installing again.
 
 </details>
 
@@ -209,9 +244,12 @@ GitHub builds it from the source code on this page. `SHA256SUMS.txt`, on the [re
 
 </details>
 
+## Documents
+
 | Document | Content |
 | --- | --- |
 | [What was tested](docs/VALIDATION.md) | Results on real devices, and what is not tested |
+| [Slow Wi-Fi](docs/WIFI.md) | The cause, the fix and the results |
 | [AGENTS.md](AGENTS.md) | For developers |
 | [THIRD-PARTY.md](THIRD-PARTY.md) | Parts made by others, and their licences |
 

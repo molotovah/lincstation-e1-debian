@@ -29,6 +29,9 @@ Tried once on the second E1, on 2026-12-22, with a development version. The assi
 - Repair through Rockchip maskrom mode, if both boot slots are lost.
 - Other LincOS versions, other E1 board revisions, NVMe disks.
 - Bluetooth pairing.
+- USB ports with OpenMediaVault.
+- HDMI and video playback on the second E1.
+- The 2.5 Gbit/s link on the second E1: its network runs at 1 Gbit/s.
 
 ## Command-line version on a second E1
 
@@ -110,6 +113,20 @@ Tested on the second E1 on 2026-12-23. In v1.0.2 and older, the network light st
 - `lincstation-leds.service` ties the white network light to the Ethernet link, and gives each bay its own light. The light blinks while its disk works, and is off when the disk is idle.
 - Reading one disk made only one light blink, and reading the other disk only the other light. These are the states reported by Linux. The network light and S1 were also seen working. The serial numbers confirmed the order: the disk in bay 1 has the light S1, and the disk in bay 2 has S2.
 - The service uses less than 1% of one processor core and about 10 MB of memory. It started by itself after two restarts.
+
+## Hardware check
+
+Run on the second E1 on 2026-12-23, with OpenMediaVault 8.9.4-1:
+
+| Part | Result |
+| --- | --- |
+| Processor | Four cores at full load for 25 seconds: 50 °C, full speed, no calculation error |
+| Memory | 1.5 GB written and read back without error. This is not a full memory test |
+| Internal memory (eMMC) | 185 MB/s reading, 149 MB/s writing |
+| Disk bays | Two disks, with links of 6 and 3 Gbit/s. The slower disk is limited to 3 Gbit/s by design |
+| Fan | 879, 1,759 and 2,961 RPM for three requested speeds |
+| Wi-Fi and Bluetooth | Networks found on 2.4 and 5 GHz, and four Bluetooth devices found |
+| Graphics and video decoder | Recognised by Linux. Not used in this check |
 
 ## Power button and power cut
 
