@@ -10,7 +10,8 @@ from pathlib import Path
 import e1lib,remote
 from e1lib import identify_firmware,read_ab,report,require,save,sha,stock_hashes
 from personalise import personalise
-from progress import MARK,AptWatch,Reporter,disks_report
+from report import record
+from progress import AptWatch,Reporter,disks_report
 from stockimage import frames,open_full,read_gpt,region_sha,verify_full
 NAS=Path(__file__).resolve().parent/'nas'
 REPO='https://github.com/molotovah/lincstation-e1-debian'
@@ -18,6 +19,7 @@ CRITICAL=['security','uboot_a','uboot_b','trust_a','trust_b','misc','dtbo_a','dt
 STATIC=[2,3,4,5,7,8,9,10] # U-Boot, trust, DTBO and vbmeta: never written by this project
 MODES={'stock':'LincOS','recovery':'the recovery system','installed':'OpenMediaVault'}
 FREE=30*10**9
+LOCK=47653 # port held while a task runs
 UNPLUG='''The NAS has not come back yet. It sometimes hangs when it restarts.
 
 1. Unplug the power cable of the NAS. The front button is not enough.
@@ -50,12 +52,17 @@ def find_nas(folder):
 def release_info():
     f=Path(__file__).resolve().parent/'release.json'
     require(f.is_file(),'This copy of the assistant was not built by GitHub. Download it from '+REPO+'/releases');return json.loads(f.read_text())
+def version():
+    try:return release_info()['version']
+    except RuntimeError:return '(development)'
 def run(task,folder,address,password,ui):
+    Path(folder).mkdir(parents=True,exist_ok=True);return record(folder,task,version(),ui,lambda ui:perform(task,folder,address,password,ui),(password,address))
+def perform(task,folder,address,password,ui):
     # One assistant at a time on this PC.
     with socket.socket() as lock:
-        try:lock.bind(('127.0.0.1',47653))
+        try:lock.bind(('127.0.0.1',LOCK))
         except OSError:raise RuntimeError('The assistant is already running in another window.')
-        folder=Path(folder);folder.mkdir(parents=True,exist_ok=True);job=Job(folder,address,password,ui)
+        folder=Path(folder);job=Job(folder,address,password,ui)
         e1lib.HOOK=Reporter(ui.progress,measure=getattr(ui,'measure',None))
         try:return getattr(job,task)()
         except OSError as e:
@@ -69,7 +76,8 @@ def last_copy(folder):
     try:
         note=json.loads((Path(folder)/'second-copy.json').read_text(encoding='utf-8'));return note['date'] if note['backup']==sha(Path(folder)/'backup/manifest.json') else None
     except (OSError,ValueError,KeyError):return None
-def copy_backup(folder,destination,ui):
+def copy_backup(folder,destination,ui):return record(folder,'copy',version(),ui,lambda ui:copy_files(folder,destination,ui),(destination,))
+def copy_files(folder,destination,ui):
     """Copy what a restore needs to a USB disk, a network share or a synchronised cloud folder, then read it again.
 
     A folder already copied there is brought up to date; nothing is deleted."""
@@ -147,7 +155,9 @@ class Job:
     def start(self):
         self.ui.step(1,1,'Connecting to the NAS','');mode=detect(self.host)
         require(mode,'The NAS does not answer at '+self.host+'. Check that it is switched on, and check the address.')
-        self.open(mode);return mode
+        self.open(mode);log=getattr(self.ui,'log',None)
+        if log:log.write('  The NAS runs '+MODES[mode]+', slot '+self.slot+(', LincOS '+str(self.plan['firmware']) if (self.folder/'plan.json').is_file() else ''))
+        return mode
     def restart(self,expected,slot=None):
         """Restart the NAS and wait until the expected system answers."""
         old,source=self.probe['boot_id'],self.mode
@@ -240,17 +250,10 @@ class Job:
     def copy_all(self):
         """Copy the whole eMMC while no disk is in use, then read the file again and compare."""
         plan,record=self.plan,self.record;self.verify_critical();require(self.hashes(12)[12]==record['critical']['boot_b.img']['sha256'],'LincOS is no longer complete on the NAS.')
-        code="""import gzip,hashlib,json,sys,time
-h=hashlib.sha256();n=0;t=time.time()
-with open('/dev/mmcblk0','rb') as f,gzip.GzipFile(fileobj=sys.stdout.buffer,mode='wb',compresslevel=1,mtime=0) as z:
- while b:=f.read(4194304):
-  z.write(b);h.update(b);n+=len(b)
-  if time.time()-t>=1:t=time.time();print('@MARK@'+json.dumps(['Copying',n,@TOTAL@]),file=sys.stderr,flush=True)
-print(json.dumps({'bytes':n,'sha256':h.hexdigest()}),file=sys.stderr)
-""".replace('@MARK@',MARK).replace('@TOTAL@',str(plan['emmc_size']))
+        self.session.put((NAS/'copy_emmc.py').read_bytes(),'/tmp/copy_emmc.py')
         final=self.backups/'emmc-full-offline.img.gz';partial=self.backups/'emmc-full-offline.partial'
         with partial.open('wb') as f:
-            errors=self.session.run('python3 -c '+shlex.quote(code),out=f.write,hook=e1lib.HOOK)[2];f.flush();os.fsync(f.fileno())
+            errors=self.session.run(f"python3 /tmp/copy_emmc.py /dev/mmcblk0 {plan['emmc_size']}",out=f.write,hook=e1lib.HOOK)[2];f.flush();os.fsync(f.fileno())
         source=json.loads(errors.splitlines()[-1]);h=hashlib.sha256();n=0
         with gzip.open(partial,'rb') as f:
             while b:=f.read(8388608):h.update(b);n+=len(b);report('Checking the copy',n,plan['emmc_size'])
@@ -331,6 +334,8 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
         return self.ui.ask('yesno','Put your settings back?',text)
     def load_settings(self):
         self.ui.progress(None,'OpenMediaVault applies your settings');result=self.settings_tool('load',(self.folder/SETTINGS).read_bytes())
+        log=getattr(self.ui,'log',None)
+        if log:log.write('  Settings: '+json.dumps(result))
         if result['ok']:
             self.settings_note='Your OpenMediaVault settings are back.';self.settings_done('restored')
             if result.get('failed'):self.settings_note+=' These parts could not be applied, check them in OpenMediaVault: '+', '.join(result['failed'])+'.'

@@ -5,6 +5,7 @@ from PySide6.QtCore import Property,QObject,QPointF,Qt,QTimer,QUrl,Signal,Slot
 from PySide6.QtGui import QDesktopServices,QFontDatabase,QGuiApplication,QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from progress import duration
+import report
 from tracker import Tracker,clock_text
 HOME='https://github.com/molotovah/lincstation-e1-debian'
 UI=Path(__file__).resolve().parent/'ui'
@@ -84,6 +85,10 @@ class Bridge(QObject):
     def openFolder(self):QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.where)))
     @Slot(str)
     def clip(self,text):QGuiApplication.clipboard().setText(text)
+    @Slot()
+    def report(self):
+        """Open a GitHub page that is already filled in, with the cleaned log in the clipboard. The user decides whether to send it."""
+        link,text=report.issue(HOME,self.where,self.version,'' if self.ok else self.message);self.clip(text);self.open(link)
     @Slot(bool)
     def answer(self,value):
         kind,self.question=self.question,''
@@ -140,7 +145,7 @@ class Bridge(QObject):
         self.values=[dict(name=k,value=v) for k,v in result.get('copy',{}).items()];self.link,self.target=result.get('open') or ('','');self.ok=True;self.page='result'
     def on_failed(self,text):
         self.end();self.disks=[];self.values=[];self.link='';self.ok=False
-        self.message=text+'\n\nLeave the NAS as it is, then choose the same task again: the assistant continues the work. If it stops again at the same place, use Help.';self.page='result'
+        self.message=text+'\n\nLeave the NAS as it is, then choose the same task again: the assistant continues the work.\n\nIf it stops again at the same place, use Report a problem. It opens a GitHub page with a description of the problem, without your passwords, addresses and serial numbers. The page is public: read it before you send it.';self.page='result'
     def refresh(self):
         """Twice per second: times, speeds, steps and chart."""
         t=self.track;known=t.known();self.share=t.overall() if known else 0.0;self.spent=clock_text(t.elapsed());self.left=duration(t.left()).replace('about ','').replace('less than a minute','under 1 min') if known else '-'

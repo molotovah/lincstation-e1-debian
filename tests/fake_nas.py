@@ -113,10 +113,11 @@ class Nas:
         if command.startswith('python3 /tmp/device.py'):return self.device(command.split()[2:],stdin),''
         if m:=re.fullmatch(r'(dd if=|sha256sum )/dev/block/(?:by-name/)?(\w+)( bs=4M status=none)?',command):
             data=self.part(NAMES.index(m[2])+1).read_bytes() if m[2] in NAMES else m[2].encode()*100;return (data if m[1]=='dd if=' else digest(data).encode()+b'  -\n'),''
-        if '/dev/mmcblk0' in command and 'gzip' in command:
+        if '/dev/mmcblk0' in command and 'copy_emmc.py' in command:
             assert self.mode=='recovery';data=bytearray(self.image)
             for i,o in self.places.items():p=self.part(i).read_bytes();data[o:o+len(p)]=p
-            return gzip.compress(data,1),json.dumps({'bytes':len(data),'sha256':digest(data)})
+            import copy_emmc,tempfile
+            with tempfile.NamedTemporaryFile() as disk:disk.write(data);disk.flush();out=io.BytesIO();result=copy_emmc.copy(disk.name,len(data),out,lambda *a:None);return out.getvalue(),json.dumps(result)
         if command=='lincstation-update-kernel --recovery':assert self.mode=='installed';self.set_slots([14,0,1,0],[15,0,1,0]);return b'',''
         if 'reboot' in command:self.boot();return b'',''
         if m:=re.search(r'omv_settings.py (save|load)',command):

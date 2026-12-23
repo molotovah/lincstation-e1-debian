@@ -282,7 +282,8 @@ ApplicationWindow {
                 Btn { visible: app.ok && app.hasBackup; kind: app.link === "" ? "main" : "soft"; glyph: "copy"; text: "Copy the backup"; onClicked: pickCopy.open() }
                 Btn { visible: app.ok; kind: "soft"; glyph: "folder"; text: "Open the backup folder"; onClicked: app.openFolder() }
                 Btn { kind: app.ok ? "quiet" : "main"; text: "Home"; onClicked: app.go("home") }
-                Btn { visible: !app.ok; kind: "soft"; text: "Help"; onClicked: app.help() } }
+                Btn { visible: !app.ok; kind: "soft"; glyph: "alert"; text: "Report a problem"; onClicked: app.report() }
+                Btn { visible: !app.ok; kind: "quiet"; text: "Help"; onClicked: app.help() } }
         }
 
         // ---- credits
@@ -301,6 +302,7 @@ ApplicationWindow {
                 Item { Layout.fillHeight: true }
                 Row { spacing: 12
                     Btn { kind: "soft"; glyph: "back"; text: "Back"; onClicked: app.go("home") }
+                    Btn { kind: "soft"; glyph: "alert"; text: "Report a problem"; onClicked: app.report() }
                     Btn { kind: "quiet"; text: "All licences"; onClicked: app.open(app.licences) } }
             }
         }

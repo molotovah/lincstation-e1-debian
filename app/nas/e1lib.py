@@ -1,5 +1,5 @@
 """Common E1 formats and guards. No device-specific credentials are distributed."""
-import gzip,hashlib,json,mmap,os,stat,struct,subprocess,zlib
+import gzip,hashlib,json,mmap,os,queue,stat,struct,subprocess,threading,zlib
 from pathlib import Path
 BOOT_SIZE=157286400
 # eMMC capacity and GPT identifiers differ between units: they are recorded in plan.json, then enforced.
@@ -23,13 +23,30 @@ def report(label,done,total):
     if HOOK and total:HOOK(label,done,total)
 def sha_device(path):
     # O_DIRECT: partition and whole-disk nodes have separate page caches, and a stale one hides the real flash contents.
-    h=hashlib.sha256();f=os.open(path,os.O_RDONLY|os.O_DIRECT);done=0
+    f=os.open(path,os.O_RDONLY|os.O_DIRECT)
     try:
-        total=os.lseek(f,0,os.SEEK_END);os.lseek(f,0,os.SEEK_SET)
-        with mmap.mmap(-1,4194304) as buf:
-            while n:=os.readv(f,[buf]):h.update(memoryview(buf)[:n]);done+=n;report('Checking the memory of the NAS',done,total)
+        total=os.lseek(f,0,os.SEEK_END);os.lseek(f,0,os.SEEK_SET);return sha_ahead(f,total)
     finally:os.close(f)
-    return h.hexdigest()
+def sha_ahead(f,total):
+    """SHA-256 of an open file. A second thread reads the next block while this one is summed."""
+    h=hashlib.sha256();done=0;free=queue.Queue();full=queue.Queue()
+    for _ in range(3):free.put(mmap.mmap(-1,4194304))
+    def read():
+        try:
+            while (buf:=free.get()) is not None:
+                n=os.readv(f,[buf]);full.put((buf,n))
+                if not n:return
+        except BaseException as e:full.put((None,e))
+    reader=threading.Thread(target=read,daemon=True);reader.start()
+    try:
+        while True:
+            buf,n=full.get()
+            if buf is None:raise n
+            if not n:break
+            with memoryview(buf) as view,view[:n] as part:h.update(part)
+            free.put(buf);done+=n;report('Checking the memory of the NAS',done,total)
+    finally:free.put(None);reader.join()
+    require(done==total,'The memory of the NAS could not be read completely');return h.hexdigest()
 def sha(path):
     if stat.S_ISBLK(os.stat(path).st_mode):return sha_device(path)
     h=hashlib.sha256();done=0;total=os.stat(path).st_size

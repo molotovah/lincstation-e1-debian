@@ -43,7 +43,7 @@ class Session:
         if problem:raise problem[0]
         text=''.join(errors).strip()
         require(code!=-1,'The connection to the NAS was lost.')
-        require(not check or code==0,(text.splitlines() or ['The NAS reported an error.'])[-1])
+        if check and code:error=RuntimeError((text.splitlines() or ['The NAS reported an error.'])[-1]);error.detail=text[-4000:];raise error
         return code,b''.join(chunks),text
     def put(self,data,dest):
         # Small pieces: paramiko copies everything that is left again for each packet.

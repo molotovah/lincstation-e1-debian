@@ -27,7 +27,7 @@ def main():
     if a.self_test:
         # Run by GitHub on the finished program: every module and data file must be inside.
         import gui,tzlocal;engine.release_info();assert tzlocal.get_localzone_name()
-        assert all((engine.NAS/n).is_file() for n in ('device.py','e1lib.py','progress.py','finish_omv.py','omv_settings.py'));engine.remote.new_key('test');
+        assert all((engine.NAS/n).is_file() for n in ('device.py','copy_emmc.py','e1lib.py','progress.py','finish_omv.py','omv_settings.py'));import report;engine.remote.new_key('test');
         problems=gui.create(engine,'test',a.folder,show=False)[3];assert not problems,problems;return
     if a.cli=='copy':
         try:print(engine.copy_backup(a.folder,a.to or p.error('copy needs --to'),Console())['text']);return
@@ -39,7 +39,5 @@ def main():
         except RuntimeError as e:raise SystemExit('\nStopped: '+str(e))
         print('\n'+result['text']);[print(k+': '+v) for k,v in result.get('copy',{}).items()];return
     import gui
-    try:version=engine.release_info()['version']
-    except RuntimeError:version='(development)'
-    raise SystemExit(gui.run(engine,version,a.folder))
+    raise SystemExit(gui.run(engine,engine.version(),a.folder))
 if __name__=='__main__':main()

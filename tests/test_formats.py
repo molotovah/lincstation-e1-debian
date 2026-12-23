@@ -44,6 +44,42 @@ class Formats(unittest.TestCase):
         import omv_settings;make=lambda *i:'<config><system><network><interfaces>'+''.join(f'<interface><devicename>{n}</devicename><address>{a}</address></interface>' for n,a in i)+'</interfaces></network><fstab><mntent><fsname>/dev/disk/by-uuid/none</fsname></mntent></fstab></system><modules><!-- none --></modules></config>'
         text=omv_settings.merge(make(('eth0','old'),('wlan0','wifi')),make(('eth0','new')));self.assertNotIn('old',text);self.assertIn('<!-- none -->',text);self.assertLess(text.index('new'),text.index('wifi'));self.assertEqual(omv_settings.missing_disks(text),['/dev/disk/by-uuid/none'])
         with self.assertRaises(RuntimeError):omv_settings.merge('<config/>',make(('eth0','new')))
+    def test_log_is_private_and_report_fits(self):
+        import json,report
+        from urllib.parse import parse_qs,urlparse
+        f=self.dir;secret=dict(console='kq7mwz2abc',admin='abcde-fghij-kmnpq-rstuv');(f/'credentials.json').write_text(json.dumps(secret));(f/'console-password.txt').write_text('Xy9!pw$1\n')
+        plan=dict(nas_ip='192.168.7.31',gateway='192.168.7.1',emmc_cid='1501004241',factory_mac='02:11:22:33:44:55',run_id='run1234567',root_uuid='0b8f7c1e-1111-4222-8333-444455556666');(f/'plan.json').write_text(json.dumps(plan));(f/'omv-settings.json').write_text(json.dumps(dict(users=[dict(name='marie')])))
+        leaks=list(secret.values())+['Xy9!pw$1','typed-by-hand','marie','$y$j9T$abc','fe80::1c2d:3e4f:5a6b:7c8d','me@example.org']+[plan[k] for k in plan]
+        def work(ui):
+            ui.step(1,2,'Writing Linux to the NAS','');ui.ask('erase','Replace LincOS?','x');error=RuntimeError('Failed for '+' '.join(leaks[:6]));error.detail='C:\\Users\\Dupont\\x \\\\homeserver\\share serial WD-WX12345 psk="hello-wifi" user '+' '.join(leaks[6:])+' ssh-ed25519 AAAAC3Nzabc';raise error
+        class Ui:
+            step=progress=lambda *a:None
+            ask=lambda *a:True
+        for _ in range(3):
+            with self.assertRaises(RuntimeError):report.record(f,'install','v9',Ui(),work,('typed-by-hand',))
+        text=(f/report.NAME).read_text();link,full=report.issue('https://github.com/a/b',f,'v9','Failed for '+secret['admin']+'\n\nMore');body=parse_qs(urlparse(link).query)['body'][0]
+        for leak in leaks+['WD-WX12345','AAAAC3Nz','hello-wifi','Dupont','homeserver']:
+            for where in (text,full,body):self.assertNotIn(leak,where)
+        self.assertIn('Step 1 of 2: Writing Linux to the NAS',body);self.assertIn('Traceback',full);self.assertNotIn('Traceback',body);self.assertEqual(full.count('===='),1);self.assertLessEqual(len(link),report.LINK);self.assertIn('Answer: yes',text)
+        (f/report.NAME).write_text('2026-01-01 00:00:00 ==== x\n'+'2026-01-01 00:00:00 éé &&&& line\n'*3000);self.assertLessEqual(len(report.issue('https://github.com/a/b',f,'v9')[0]),report.LINK)
+        self.assertEqual(report.clean('LincOS refused the Console password. Copy it again'),'LincOS refused the Console password. Copy it again');self.assertEqual(report.clean('OpenMediaVault 8.9.4-1, step 3 of 7, 62.5 GB, mmcblk0p19, 16:22:20'),'OpenMediaVault 8.9.4-1, step 3 of 7, 62.5 GB, mmcblk0p19, 16:22:20')
+        (f/report.NAME).unlink();self.assertIn('/issues/new?',report.issue('https://github.com/a/b',f,'v9')[0])
+    def test_copy_on_all_cores(self):
+        import copy_emmc,gzip,hashlib,io
+        f=self.dir/'disk';data=os.urandom(5<<20)+bytes(9<<20)+b'end'*1000;f.write_bytes(data);out=io.BytesIO();seen=[]
+        result=copy_emmc.copy(str(f),len(data),out,lambda *a:seen.append(a));self.assertEqual(result,dict(bytes=len(data),sha256=hashlib.sha256(data).hexdigest()));self.assertEqual(gzip.decompress(out.getvalue()),data);self.assertEqual(seen[-1],('Copying',len(data),len(data)))
+        # An error in any thread must stop the copy, not block it or end it early.
+        for name in ('member','blocks'):
+            with patch.object(copy_emmc,name,side_effect=OSError('broken')),self.assertRaises(OSError):copy_emmc.copy(str(f),len(data),io.BytesIO(),lambda *a:None)
+    @unittest.skipIf(os.name!='posix','The NAS runs Linux')
+    def test_read_ahead_sum(self):
+        import hashlib
+        f=self.dir/'part';data=os.urandom((13<<20)+4096);f.write_bytes(data);n=os.open(f,os.O_RDONLY)
+        try:
+            self.assertEqual(lib.sha_ahead(n,len(data)),hashlib.sha256(data).hexdigest());os.lseek(n,0,os.SEEK_SET)
+            with self.assertRaises(RuntimeError):lib.sha_ahead(n,len(data)+512)
+            with patch.object(lib.os,'readv',side_effect=OSError('bad sector')),self.assertRaises(OSError):lib.sha_ahead(n,len(data))
+        finally:os.close(n)
     def test_tracker(self):
         now=[0.0];t=tracker.Tracker(lambda:now[0]);t.plan(['Reading LincOS','Copying LincOS to this PC','Starting LincOS again']);t.step(1,3,'Reading LincOS');now[0]=60
         t.step(2,3,'Copying LincOS to this PC');self.assertEqual(t.lengths,[60]);self.assertEqual(t.left(),32*60);shares=[]
