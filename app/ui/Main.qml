@@ -274,7 +274,7 @@ ApplicationWindow {
         Page { name: "working"
             RowLayout { anchors.fill: parent; spacing: 22
                 Card { Layout.preferredWidth: 316; Layout.fillHeight: true
-                    ColumnLayout { anchors.fill: parent; anchors.margins: 24; spacing: 0
+                    ColumnLayout { anchors.fill: parent; anchors.margins: 24; anchors.leftMargin: 20; anchors.rightMargin: 20; spacing: 0
                         Item { Layout.alignment: Qt.AlignHCenter; width: 164; height: 164; Layout.bottomMargin: 20
                             property real share: app.share; Behavior on share { NumberAnimation { duration: win.smooth * 1.5; easing.type: Easing.OutCubic } }
                             id: ring

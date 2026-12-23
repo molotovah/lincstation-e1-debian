@@ -399,7 +399,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
         self.session.put((self.backups/'boot_b.img').read_bytes(),'/tmp/e1-boot-b.img');self.write('restore-boot',restored={str(n):v['sha256'] for n,v in self.restored.items()})
     def start_lincos(self):self.restart('stock');self.original_slots()
     # ---- tasks
-    COPY=('Copying LincOS to this PC','This is the longest part: about 30 minutes. You can leave the PC, but do not switch it off.')
+    COPY=('Copying LincOS to this PC','This is the longest part. You can leave the PC, but do not switch it off.')
     def backup_phases(self):
         return [('Reading LincOS','Copying the start-up parts of the NAS.',self.copy_critical),('Preparing Linux','Downloading and adapting Linux for your NAS.',self.make_images),('Starting the recovery system','The NAS restarts. LincOS stays in place.',self.start_recovery)]
     def backup(self):

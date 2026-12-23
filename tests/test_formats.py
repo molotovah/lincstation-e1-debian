@@ -68,7 +68,7 @@ class Formats(unittest.TestCase):
     def test_copy_on_all_cores(self):
         import copy_emmc,gzip,hashlib,io
         f=self.dir/'disk';data=os.urandom(5<<20)+bytes(9<<20)+b'end'*1000;f.write_bytes(data);out=io.BytesIO();seen=[]
-        result=copy_emmc.copy(str(f),len(data),out,lambda *a:seen.append(a));self.assertEqual(result,dict(bytes=len(data),sha256=hashlib.sha256(data).hexdigest()));self.assertEqual(gzip.decompress(out.getvalue()),data);self.assertEqual(seen[-1],('Copying',len(data),len(data)))
+        result=copy_emmc.copy(str(f),len(data),out,lambda *a:seen.append(a));self.assertEqual(result,dict(bytes=len(data),sha256=hashlib.sha256(data).hexdigest()));self.assertEqual(gzip.decompress(out.getvalue()),data);self.assertLess(len(out.getvalue()),5.1*2**20);self.assertEqual(seen[-1],('Copying',len(data),len(data)))
         # An error in any thread must stop the copy, not block it or end it early.
         for name in ('member','blocks'):
             with patch.object(copy_emmc,name,side_effect=OSError('broken')),self.assertRaises(OSError):copy_emmc.copy(str(f),len(data),io.BytesIO(),lambda *a:None)

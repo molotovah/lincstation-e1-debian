@@ -6,7 +6,9 @@ import hashlib,json,mmap,os,queue,sys,threading,time,zlib
 from progress import nas_hook
 BLOCK=4194304
 def member(data):
-    z=zlib.compressobj(1,zlib.DEFLATED,31);return z.compress(data)+z.flush()
+    # Apps and pictures are compressed already. A small sample tells: such a block is stored as it is, which is much faster.
+    sample=b''.join(data[i*len(data)//8:][:8192] for i in range(8));level=0 if len(zlib.compress(sample,1))>.95*len(sample) else 1
+    z=zlib.compressobj(level,zlib.DEFLATED,31);return z.compress(data)+z.flush()
 def blocks(path):
     # O_DIRECT gives what the flash really holds and leaves the memory of the NAS free.
     f=os.open(path,os.O_RDONLY|getattr(os,'O_DIRECT',0) if path.startswith('/dev/') else os.O_RDONLY)
