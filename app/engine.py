@@ -19,6 +19,8 @@ CRITICAL=['security','uboot_a','uboot_b','trust_a','trust_b','misc','dtbo_a','dt
 STATIC=[2,3,4,5,7,8,9,10] # U-Boot, trust, DTBO and vbmeta: never written by this project
 MODES={'stock':'LincOS','recovery':'the recovery system','installed':'OpenMediaVault'}
 FREE=30*10**9
+# What each write puts in which boot slot, for the picture of the NAS.
+PUTS={'stage-a':('a','recovery'),'stage-b':('b','recovery'),'recovery-a':('a','recovery'),'install':('a','installed'),'restore-boot':('b','stock'),'finish-restore':('a','stock')}
 LOCK=47653 # port held while a task runs
 UNPLUG='''The NAS has not come back yet. It sometimes hangs when it restarts.
 
@@ -103,7 +105,7 @@ def copy_files(folder,destination,ui):
     return dict(text='The copy is complete and checked:\n'+str(target)+'\n\nIt contains your passwords: keep it private. For a cloud folder, wait until your cloud program has finished sending it.')
 class Job:
     def __init__(self,folder,address,password,ui):
-        self.folder,self.host,self.password,self.ui=folder,address,password,ui;self.session=None;self.mode=None;self.probe=None
+        self.folder,self.host,self.password,self.ui=folder,address,password,ui;self.session=None;self.mode=None;self.probe=None;self.holds={};self.main=None;self.next=None
         self.backups=folder/'backup';self.images=folder/'build'
     # ---- files in the private folder
     def read(self,name):return json.loads((self.folder/name).read_text(encoding='utf-8'))
@@ -129,6 +131,24 @@ class Job:
         if not found:return None
         local=self.backups/re.split(r'[\\/]',found['file'])[-1]
         return dict(found,file=str(local) if local.is_file() else found['file'])
+    # ---- picture of the NAS: what the two boot slots and the internal memory hold
+    def look_inside(self):
+        """Find out what the slot that is not running holds. The running one is known."""
+        running=self.slot;other='b' if running=='a' else 'a';self.holds={running:self.mode,other:'unknown'};self.main={'stock':'stock','installed':'installed'}.get(self.mode)
+        if (self.folder/'plan.json').is_file() and self.record.get('critical'):
+            found=self.hashes(11 if other=='a' else 12)[11 if other=='a' else 12];known={self.record['critical']['boot_'+other+'.img']['sha256']:'stock'}
+            if (self.images/'manifest.json').is_file():m=self.manifest;known.update({m[k]['padded_sha256']:k for k in ('recovery','installed') if k in m})
+            self.holds[other]=known.get(found,'unknown')
+        elif self.mode=='stock':self.holds[other]='stock'
+        if self.mode=='recovery' and self.holds[other]=='stock':self.main='stock'
+        self.show()
+    def show(self,busy='',power='on'):
+        draw=getattr(self.ui,'nas',None)
+        if not draw or not self.probe:return
+        sizes={}
+        if (self.images/'manifest.json').is_file():sizes={k:self.manifest[k].get('bytes',0) for k in ('recovery','installed') if k in self.manifest}
+        slot=lambda s:dict(holds=self.holds.get(s,'unknown'),running=power=='on' and s==self.slot,next=s==self.next,busy=busy==s,used=sizes.get(self.holds.get(s),0),size=e1lib.BOOT_SIZE)
+        draw(dict(a=slot('a'),b=slot('b'),main=self.main or 'unknown',mainBusy=busy=='main',size=self.probe['root_size'],power=power))
     # ---- connection
     def close(self):
         if self.session:self.session.close();self.session=None
@@ -148,7 +168,12 @@ class Job:
         if action not in ('probe','identify'):request['plan']=self.plan
         output=self.session.run('python3 /tmp/device.py',feed=json.dumps(dict(request,action=action)).encode(),hook=e1lib.HOOK)[1]
         return json.loads(output.splitlines()[-1])
-    def write(self,action,**request):return self.device(action,manifest=self.manifest,backup=self.record,**request)
+    def write(self,action,**request):
+        slot,system=PUTS.get(action,('',''))
+        if action=='install':self.main='installed'
+        self.show('main' if action=='install' else slot);result=self.device(action,manifest=self.manifest,backup=self.record,**request)
+        if slot:self.holds[slot]=system
+        self.next=None if action=='finish-restore' else slot or 'b';self.show();return result
     def hashes(self,*numbers):return {int(k):v for k,v in self.device('hash-partitions',partitions=list(numbers)).items()}
     @property
     def slot(self):return re.search(r'androidboot\.slot_suffix=_([ab])',self.probe['cmdline']).group(1)
@@ -156,13 +181,14 @@ class Job:
         self.ui.step(1,1,'Connecting to the NAS','');mode=detect(self.host)
         require(mode,'The NAS does not answer at '+self.host+'. Check that it is switched on, and check the address.')
         self.open(mode);log=getattr(self.ui,'log',None)
-        if log:log.write('  The NAS runs '+MODES[mode]+', slot '+self.slot+(', LincOS '+str(self.plan['firmware']) if (self.folder/'plan.json').is_file() else ''))
+        self.look_inside()
+        if log:log.write('  The NAS runs '+MODES[mode]+', slot '+self.slot+(', backup of '+str(self.plan['firmware']) if (self.folder/'plan.json').is_file() else ''))
         return mode
     def restart(self,expected,slot=None):
         """Restart the NAS and wait until the expected system answers."""
         old,source=self.probe['boot_id'],self.mode
         command={'stock':'chroot /proc/1/root /system/bin/reboot','recovery':'/bin/busybox reboot -f','installed':'systemctl reboot'}[source]
-        self.ui.progress(None,'Restarting the NAS')
+        self.next=slot or 'b';self.ui.progress(None,'Restarting the NAS');self.show(power='restarting')
         try:self.session.run(command,check=False)
         except (RuntimeError,OSError,EOFError,remote.paramiko.SSHException):pass # The connection ends with the restart.
         self.close();time.sleep(15);begin=time.time();deadline=begin+300;problem=None
@@ -179,7 +205,7 @@ class Job:
                 try:self.open(mode)
                 except (OSError,EOFError,RuntimeError,remote.paramiko.SSHException) as e:problem=e;self.close()
                 else:
-                    if self.probe['boot_id']!=old:break
+                    if self.probe['boot_id']!=old:self.next=None;self.show();break
             time.sleep(5)
         require(mode==expected and (slot is None or self.slot==slot),'The NAS started '+MODES[mode]+' instead of '+MODES[expected]+'. This is its safety net: nothing is lost.')
         if expected!='stock':
@@ -363,7 +389,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
             for n in (15,19):self.restored[n]=dict(offset=parts[n][1],bytes=parts[n][2],sha256=region_sha(f,*parts[n][1:3]))
         for n,value in self.hashes(*STATIC).items():require(value==record['critical'][parts[n][0]+'.img']['sha256'],'A part of the NAS that this assistant never writes has changed: '+parts[n][0])
     def write_lincos(self):
-        plan=self.plan
+        plan=self.plan;self.main='stock';self.show('main')
         with open_full(self.full()) as f:
             for n,part in sorted(self.restored.items()):
                 def feed():

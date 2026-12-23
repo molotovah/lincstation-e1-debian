@@ -21,6 +21,11 @@ app.on_step(4,7,names[3],'This is the longest part: about 30 minutes. You can le
 for second in range(960):
     now[0]+=1;done+=int(27e6+9e6*math.sin(second/70)+3e6*math.sin(second/9)+(26e6 if 300<second<420 else 0));app.on_measure('Copying',done,total)
 app.on_progress(done/total,f'Copying: {done*100//total}%  ({done/1e9:.1f} GB of 62.5 GB)');app.refresh();shot('app-4-working')
+slot=lambda holds,used=0,**k:dict(dict(holds=holds,running=False,next=False,busy=False,used=used,size=157286400),**k)
+def nas(a,b,**k):app.on_nas(dict(dict(a=a,b=b,main='stock',mainBusy=False,size=50600000000,power='on'),**k))
+nas(slot('recovery',61e6,running=True),slot('stock'));shot('app-4-working')
+chart=app.chart;app.chart=[];app.timer.stop();app.on_step(5,7,names[4],'The recovery system stays on the NAS, in case Linux does not start.');app.on_progress(None,'Restarting the NAS');nas(slot('recovery',61e6),slot('recovery',61e6,next=True),power='restarting');shot('app-4-restart')
+nas(slot('recovery',61e6),slot('recovery',61e6,running=True),main='installed',mainBusy=True);shot('app-4-writing')
 app.on_ask('erase','Replace LincOS?',"The assistant replaces LincOS with OpenMediaVault.\n\nThis erases LincOS, its settings, its apps, and files kept in the internal memory of the NAS. The assistant does not write to your hard disks, but OpenMediaVault may not be able to read them. Copy important files elsewhere first.\n\nA checked copy of LincOS on this PC lets you go back. Restoring worked on the test NAS, but it is not rehearsed on yours.",queue.Queue());shot('app-5-erase');app.answer(False)
 backup=True
 app.on_done(dict(text='OpenMediaVault is ready. Log in with the user and password below. They are also in LOGIN.txt, in your backup folder.\n\nHealth of your disks:\nDisk /dev/sda (serial EXAMPLE1), 2.1 years of use: no bad sectors reported\nDisk /dev/sdb (serial EXAMPLE2), 6.3 years of use: WARNING, 355 reallocated sectors. Copy your files elsewhere and plan to replace it.\n\nWe advise a second copy of the backup, on a USB disk, a network share or in the cloud.',copy={'User':'admin','Password':'example-only'},open=('Open OpenMediaVault','http://192.168.1.50/')));shot('app-6-finished')

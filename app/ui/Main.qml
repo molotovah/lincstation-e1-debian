@@ -97,6 +97,84 @@ ApplicationWindow {
     }
     component Card: Rectangle { radius: 18; color: win.c.card; border.width: 1; border.color: win.c.line }
 
+    // ---- picture of the inside of the NAS
+    readonly property var systems: ({
+        stock: { name: "LincOS", role: "The original system" }, recovery: { name: "Rescue system", role: "Runs in memory, for copies" },
+        installed: { name: "OpenMediaVault", role: "Your new system" }, unknown: { name: "Not ready", role: "Will be written again" } })
+    component Slot: Rectangle { id: slot
+        property string letter; property var info: ({}); property bool mirrored: false
+        readonly property var system: win.systems[info.holds || "unknown"]
+        readonly property bool lit: !!(info.running || info.busy || (info.next && app.nasMap.power === "restarting"))
+        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true; radius: 12; clip: true
+        color: win.c.raised; border.width: 1; border.color: lit ? win.c.accent : win.c.line; Behavior on border.color { ColorAnimation { duration: win.smooth } }
+        Accessible.role: Accessible.StaticText; Accessible.name: "Slot " + letter + ": " + system.name + ", " + state.text
+        Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 11; opacity: slot.lit ? 1 : 0; Behavior on opacity { NumberAnimation { duration: win.smooth } }
+            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: slot.mirrored ? 1 : 0; color: Qt.alpha(win.c.accent, 0) } GradientStop { position: slot.mirrored ? 0 : 1; color: Qt.alpha(win.c.accent, .16) } } }
+        // A light that sweeps over the slot while it is written.
+        Rectangle { id: sweep; visible: !!slot.info.busy; width: 70; height: parent.height; x: parent.width * .4
+            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.alpha(win.c.accent, 0) } GradientStop { position: .9; color: Qt.alpha(win.c.accent, .28) } GradientStop { position: 1; color: win.c.accent } }
+            NumberAnimation on x { running: sweep.visible && !app.still; loops: Animation.Infinite; from: -70; to: slot.width; duration: 1400 } }
+        ColumnLayout { anchors.fill: parent; anchors.margins: 12; spacing: 2
+            RowLayout { Layout.fillWidth: true
+                Txt { text: "SLOT " + slot.letter; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.6; color: slot.lit ? win.c.accent : win.c.faint; Layout.fillWidth: true }
+                Rectangle { width: 6; height: 6; radius: 3; color: slot.lit ? win.c.accent : win.c.faint
+                    SequentialAnimation on opacity { running: slot.lit && !app.still; loops: Animation.Infinite; alwaysRunToEnd: true; NumberAnimation { to: .3; duration: 700 } NumberAnimation { to: 1; duration: 700 } } }
+                Txt { id: state; font.pixelSize: 11; color: slot.lit ? win.c.accent : win.c.faint; text: slot.info.busy ? "Writing" : slot.info.running ? "Running" : slot.info.next ? (app.nasMap.power === "restarting" ? "Starting" : "Starts next") : slot.info.holds === "unknown" ? "Empty" : "Standby" } }
+            Txt { Layout.fillWidth: true; text: slot.system.name; font.pixelSize: 16; font.weight: Font.DemiBold; lineHeight: 1.15; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+            Txt { Layout.fillWidth: true; text: slot.system.role; font.pixelSize: 12; color: win.c.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+            Item { Layout.fillHeight: true }
+            // Sixteen cells: the part of the slot that is used.
+            Row { spacing: 2; visible: (slot.info.used || 0) > 0
+                Repeater { model: 16; Rectangle { required property int index; width: 5; height: 5; radius: 1; anchors.verticalCenter: parent.verticalCenter; color: index < Math.round(16 * slot.info.used / slot.info.size) ? win.c.accent : win.c.line } }
+                Item { width: 6; height: 1 }
+                Txt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 11; color: win.c.faint; lineHeight: 1; text: slot.info.used ? Math.round(slot.info.used / 1e6) + " of " + Math.round(slot.info.size / 1e6) + " MB" : "" } }
+        } }
+    component Stream: Row { id: flow; spacing: 7 // where the data comes from and where it goes
+        readonly property var ends: app.flow === "in" ? ["NAS", "This PC"] : app.flow === "web" ? ["Internet", "This PC"] : ["This PC", "NAS"]
+        Txt { text: flow.ends[0]; font.pixelSize: 12; color: win.c.soft; anchors.verticalCenter: parent.verticalCenter }
+        Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter
+            Repeater { model: 6
+                Rectangle { id: packet; required property int index; width: 5; height: 5; radius: 1.5; color: win.c.accent; opacity: app.still ? .25 + index * .15 : .2
+                    SequentialAnimation on opacity { running: flow.visible && !app.still; loops: Animation.Infinite
+                        PauseAnimation { duration: packet.index * 110 } NumberAnimation { to: 1; duration: 110 } NumberAnimation { to: .2; duration: 420 } PauseAnimation { duration: (5 - packet.index) * 110 + 160 } } } } }
+        Txt { text: flow.ends[1]; font.pixelSize: 12; color: win.c.soft; anchors.verticalCenter: parent.verticalCenter } }
+    component Trace: Item { // the line between the middle and a slot; a spark runs along it towards the slot that starts
+        id: trace; property bool lit; property bool moving; property bool backwards
+        Layout.preferredWidth: 26; Layout.fillHeight: true
+        Rectangle { width: parent.width; height: 2; anchors.verticalCenter: parent.verticalCenter; color: trace.lit ? win.c.accent : win.c.line; Behavior on color { ColorAnimation { duration: win.smooth } } }
+        Rectangle { id: spark; visible: trace.moving; width: 8; height: 8; radius: 4; color: win.c.accent; anchors.verticalCenter: parent.verticalCenter; x: 9
+            NumberAnimation on x { running: spark.visible && !app.still; loops: Animation.Infinite; from: trace.backwards ? 26 : -8; to: trace.backwards ? -8 : 26; duration: 700 } } }
+    component Hub: RowLayout { id: hub; spacing: 0; Layout.fillHeight: true
+        readonly property bool restarting: app.nasMap.power === "restarting"
+        readonly property var a: app.nasMap.a || ({}); readonly property var b: app.nasMap.b || ({})
+        Trace { lit: hub.restarting ? !!hub.a.next : !!hub.a.running; moving: hub.restarting && !!hub.a.next; backwards: true }
+        Item { implicitWidth: 76; implicitHeight: 76; Layout.alignment: Qt.AlignVCenter
+            // Two arcs turn against each other while the NAS restarts, and close to a circle when it runs.
+            Shape { id: outer; anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
+                ShapePath { strokeColor: win.c.line; strokeWidth: 3; fillColor: "transparent"; PathAngleArc { centerX: 38; centerY: 38; radiusX: 35; radiusY: 35; startAngle: 0; sweepAngle: 360 } }
+                ShapePath { strokeColor: win.c.accent; strokeWidth: 3; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                    PathAngleArc { centerX: 38; centerY: 38; radiusX: 35; radiusY: 35; startAngle: -90; sweepAngle: hub.restarting ? 100 : 360; Behavior on sweepAngle { NumberAnimation { duration: win.smooth * 2; easing.type: Easing.OutCubic } } } }
+                RotationAnimation on rotation { running: hub.restarting && !app.still; loops: Animation.Infinite; from: 0; to: 360; duration: 1300; onStopped: outer.rotation = 0 } }
+            Shape { id: inner; anchors.fill: parent; visible: hub.restarting; preferredRendererType: Shape.CurveRenderer
+                ShapePath { strokeColor: Qt.alpha(win.c.accent, .5); strokeWidth: 2; fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathAngleArc { centerX: 38; centerY: 38; radiusX: 28; radiusY: 28; startAngle: 60; sweepAngle: 150 } }
+                RotationAnimation on rotation { running: inner.visible && !app.still; loops: Animation.Infinite; from: 360; to: 0; duration: 2100 } }
+            Column { anchors.centerIn: parent; spacing: 2
+                Repeater { model: 3
+                    Rectangle { id: led; required property int index; anchors.horizontalCenter: parent.horizontalCenter; width: 24; height: 5; radius: 2.5; color: win.c.accent; opacity: hub.restarting ? .25 : 1 - index * .25
+                        // The three bars of the logo light up one after the other.
+                        SequentialAnimation on opacity { running: hub.restarting && !app.still; loops: Animation.Infinite; onStopped: led.opacity = Qt.binding(() => hub.restarting ? .25 : 1 - led.index * .25)
+                            PauseAnimation { duration: (2 - led.index) * 220 } NumberAnimation { to: 1; duration: 220 } PauseAnimation { duration: 260 } NumberAnimation { to: .2; duration: 320 } PauseAnimation { duration: led.index * 220 } } } }
+                Txt { anchors.horizontalCenter: parent.horizontalCenter; text: hub.restarting ? "RESTART" : "E1"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1; color: win.c.soft; lineHeight: 1 } } }
+        Trace { lit: hub.restarting ? !!hub.b.next : !!hub.b.running; moving: hub.restarting && !!hub.b.next } }
+    component Memory: Rectangle { id: memory; implicitHeight: 44; radius: 12; color: win.c.raised; border.width: 1; border.color: app.nasMap.mainBusy ? win.c.accent : win.c.line; clip: true
+        Rectangle { id: wave; visible: !!app.nasMap.mainBusy; width: 120; height: parent.height; x: parent.width * .4
+            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.alpha(win.c.accent, 0) } GradientStop { position: 1; color: Qt.alpha(win.c.accent, .4) } }
+            NumberAnimation on x { running: wave.visible && !app.still; loops: Animation.Infinite; from: -120; to: memory.width; duration: 1800 } }
+        RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 12
+            Txt { text: "INTERNAL MEMORY"; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.6; color: app.nasMap.mainBusy ? win.c.accent : win.c.faint }
+            Txt { Layout.fillWidth: true; font.pixelSize: 13; font.weight: Font.DemiBold; text: { const m = app.nasMap.main; return !m || m === "unknown" ? "Being replaced" : win.systems[m].name + (app.nasMap.mainBusy ? ", being written" : "") } }
+            Txt { font.pixelSize: 12; color: win.c.faint; text: app.nasMap.size ? (app.nasMap.size / 1e9).toFixed(1) + " GB" : "" } } }
+
     // ---- top bar
     RowLayout {
         id: top; anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 44; rightMargin: 24; topMargin: 22 } height: 40; spacing: 12
@@ -236,16 +314,32 @@ ApplicationWindow {
                                 Column { anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 18 } spacing: 3
                                     Txt { text: modelData[0]; color: win.c.faint; font.pixelSize: 13 }
                                     Txt { text: modelData[1]; font.pixelSize: 20; font.weight: Font.DemiBold; font.features: ({ "tnum": 1 }); lineHeight: 1.1 } } } } }
-                    Card { Layout.fillWidth: true; Layout.fillHeight: true
-                        Txt { id: speedTitle; anchors { left: parent.left; top: parent.top; margins: 18 } text: "Copy speed"; font.weight: Font.Medium; font.pixelSize: 14 }
+                    Card { id: board
+                        readonly property bool known: app.nasMap.a !== undefined
+                        readonly property bool large: app.chart.length < 2
+                        visible: known; Layout.fillWidth: true; Layout.fillHeight: large; Layout.preferredHeight: large ? 200 : 134
+                        ColumnLayout { anchors.fill: parent; anchors.margins: 14; spacing: 12
+                            RowLayout { Layout.fillWidth: true; Layout.preferredHeight: 106; Layout.maximumHeight: board.large ? 120 : 106; Layout.fillHeight: true; spacing: 0
+                                Slot { letter: "A"; info: app.nasMap.a || ({}) }
+                                Hub { }
+                                Slot { letter: "B"; info: app.nasMap.b || ({}); mirrored: true } }
+                            Memory { visible: board.large; Layout.fillWidth: true }
+                            Txt { visible: board.large; Layout.fillWidth: true; color: win.c.faint; font.pixelSize: 12; maximumLineCount: 2; elide: Text.ElideRight
+                                text: "The NAS has two start-up slots. While one is written, the other one still starts: an interruption never leaves the NAS without a system." } } }
+                    Card { visible: app.chart.length > 1 || !board.known; Layout.fillWidth: true; Layout.fillHeight: true
+                        Txt { id: speedTitle; anchors { left: parent.left; top: parent.top; margins: 18 } text: app.flow === "check" ? "Reading speed" : "Copy speed"; font.weight: Font.Medium; font.pixelSize: 14 }
+                        Stream { visible: app.chart.length > 1 && (app.flow === "in" || app.flow === "out" || app.flow === "web"); anchors { left: speedTitle.right; leftMargin: 18; verticalCenter: speedTitle.verticalCenter } }
                         Txt { anchors { right: parent.right; baseline: speedTitle.baseline; rightMargin: 18 } text: app.chartNote; color: win.c.faint; font.pixelSize: 13; font.features: ({ "tnum": 1 }) }
                         Txt { anchors.centerIn: parent; visible: app.chart.length < 2; text: "No large copy at the moment"; color: win.c.faint; font.pixelSize: 14 }
-                        Item { id: plot; anchors { fill: parent; leftMargin: 18; rightMargin: 18; topMargin: 50; bottomMargin: 18 } visible: app.chart.length > 1
+                        Item { id: plot; anchors { fill: parent; leftMargin: 18; rightMargin: 18; topMargin: 44; bottomMargin: 14 } visible: app.chart.length > 1
                             function points(closed) { const r = app.chart.map(q => Qt.point(q.x * width, height - q.y * (height - 4))); return closed ? [Qt.point(0, height)].concat(r, [Qt.point(width, height)]) : r }
                             Rectangle { width: parent.width; height: 1; anchors.bottom: parent.bottom; color: win.c.line }
                             Shape { anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
                                 ShapePath { strokeColor: "transparent"; strokeWidth: 0; fillGradient: LinearGradient { y1: 0; y2: plot.height; x1: 0; x2: 0; GradientStop { position: 0; color: Qt.alpha(win.c.accent, .32) } GradientStop { position: 1; color: Qt.alpha(win.c.accent, .02) } } PathPolyline { path: plot.points(true) } }
-                                ShapePath { strokeColor: win.c.accent; strokeWidth: 2.4; fillColor: "transparent"; joinStyle: ShapePath.RoundJoin; PathPolyline { path: plot.points(false) } } } } }
+                                ShapePath { strokeColor: win.c.accent; strokeWidth: 2.4; fillColor: "transparent"; joinStyle: ShapePath.RoundJoin; PathPolyline { path: plot.points(false) } } }
+                            Rectangle { id: tip; readonly property point last: plot.visible ? plot.points(false)[app.chart.length - 1] : Qt.point(0, 0); width: 8; height: 8; radius: 4; color: win.c.accent; x: last.x - 4; y: last.y - 4
+                                Rectangle { id: halo; anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: "transparent"; border.width: 1.5; border.color: win.c.accent; opacity: 0
+                                    ParallelAnimation { running: plot.visible && app.running && !app.still; loops: Animation.Infinite; NumberAnimation { target: halo; property: "scale"; from: 1; to: 3.4; duration: 1400; easing.type: Easing.OutCubic } NumberAnimation { target: halo; property: "opacity"; from: .8; to: 0; duration: 1400 } } } } } }
                     Row { spacing: 10; Icon { name: "alert"; tone: win.c.warn; size: 19; anchors.verticalCenter: parent.verticalCenter } Txt { anchors.verticalCenter: parent.verticalCenter; text: app.warning; font.pixelSize: 14; color: win.c.soft } }
                 }
             }
@@ -255,6 +349,10 @@ ApplicationWindow {
         Page { name: "result"
             RowLayout { id: head; spacing: 18; width: parent.width
                 Rectangle { width: 54; height: 54; radius: 27; color: app.ok ? win.c.accent : win.c.dangerTint; scale: app.page === "result" ? 1 : .4; Behavior on scale { NumberAnimation { duration: app.still ? 0 : 600; easing.type: Easing.OutBack } }
+                    Repeater { model: app.ok ? 2 : 0 // two waves leave the check mark, once
+                        Rectangle { id: ripple; required property int index; anchors.fill: parent; radius: 27; color: "transparent"; border.width: 2; border.color: win.c.accent; opacity: 0
+                            SequentialAnimation { running: app.page === "result" && !app.still; PauseAnimation { duration: 260 + ripple.index * 240 }
+                                ParallelAnimation { NumberAnimation { target: ripple; property: "scale"; from: 1; to: 1.8; duration: 900; easing.type: Easing.OutCubic } NumberAnimation { target: ripple; property: "opacity"; from: .7; to: 0; duration: 900 } } } } }
                     Icon { anchors.centerIn: parent; name: app.ok ? "check" : "alert"; tone: app.ok ? win.c.onAccent : win.c.danger; size: 27; weight: 2.4 } }
                 Column { Layout.fillWidth: true
                     Title { text: app.ok ? "Finished" : "The assistant stopped" }

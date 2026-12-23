@@ -143,9 +143,10 @@ class Session:
         return 0,data,text
     def put(self,data,dest):self.run('cat > '+dest,feed=data)
 class Ui:
-    def __init__(self,**answers):self.answers=answers;self.asked=[];self.steps=[]
+    def __init__(self,**answers):self.answers=answers;self.asked=[];self.steps=[];self.maps=[]
     def step(self,*a):self.steps.append(a)
     def progress(self,*a):pass
+    def nas(self,state):self.maps.append(state)
     def ask(self,kind,title,text):self.asked.append(title);return self.answers.get(kind,True)
 @contextlib.contextmanager
 def world(directory):

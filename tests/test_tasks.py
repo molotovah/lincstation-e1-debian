@@ -18,6 +18,17 @@ class Tasks(unittest.TestCase):
             run('restore');self.original(nas)
             # A second installation must work with the same folder and backup.
             run('install');self.assertEqual(nas.mode,'installed')
+    def test_picture_of_the_nas(self):
+        def told(ui):
+            out=[]
+            for m in ui.maps:
+                x=(m['a']['holds'],m['b']['holds'],m['main'],'restart' if m['power']!='on' else 'a' if m['a']['running'] else 'b')
+                if not out or out[-1]!=x:out.append(x)
+            return out
+        with world(self.dir) as (nas,run,folder):
+            _,ui=run('install');s,r,i=('stock','recovery','installed');seen=told(ui);self.assertEqual((seen[0],seen[-1]),((s,s,s,'b'),(i,r,i,'a')))
+            self.assertEqual([x for x in seen if x[3]=='restart'],[(r,s,s,'restart'),(r,r,s,'restart'),(i,r,i,'restart')])
+            _,ui=run('restore');seen=told(ui);self.assertEqual((seen[0],seen[-1]),((i,r,i,'a'),(s,s,s,'b')))
     def test_settings_come_back(self):
         with world(self.dir) as (nas,run,folder):
             result,ui=run('install');self.assertEqual(nas.settings,'new');self.assertNotIn('Put your settings back?',ui.asked);nas.settings='mine'
