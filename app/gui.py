@@ -8,13 +8,13 @@ from progress import duration
 import report
 from tracker import Tracker,clock_text
 HOME='https://github.com/molotovah/lincstation-e1-debian'
+SUPPORT=[dict(name='PayPal',url='https://paypal.me/molotovah'),dict(name='Patreon',url='https://www.patreon.com/molotovah')]
 UI=Path(__file__).resolve().parent/'ui'
 TASKS=[
     dict(key='backup',title='Back up LincOS',text='Makes a copy of the NAS system on this PC. Nothing is erased.',time='About 45 min'),
     dict(key='install',title='Install OpenMediaVault',text='Makes a backup first if there is none, then replaces LincOS.',time='About 1 h 15'),
     dict(key='restore',title='Go back to LincOS',text='Puts LincOS back from your backup. OpenMediaVault is erased.',time='About 40 min')]
 CREDITS=[dict(name=n,text=t,url=u) for n,t,u in (
-    ('LincStation E1 Assistant','This project, by molotovah and contributors. MIT licence.',HOME),
     ('bourbonicfisky','Made Debian run on the LincStation E1 first.','https://github.com/bourbonicfisky/lincstation-e1-debian'),
     ('OpenMediaVault','The NAS system installed by the assistant.','https://www.openmediavault.org'),
     ('Debian and Linux','The base system, its kernel and its packages.','https://www.debian.org'),
@@ -45,8 +45,8 @@ class Bridge(QObject):
     shown(vars(),bool,show=True,still=False,dark=False,running=False,leaving=False,hasBackup=False,needPassword=True,ok=True)
     shown(vars(),float,share=0.0,fraction=-1.0)
     shown(vars(),int,stepCount=0)
-    shown(vars(),'QVariantList',tasks=TASKS,credits=CREDITS,points=[],steps=[],chart=[],values=[],disks=[])
-    shown(vars(),str,version='',page='home',licences=HOME+'/blob/main/THIRD-PARTY.md',folder='',lastCopy='',search='looking',count='',heading='',note='',detail='',warning='',spent='0:00',left='-',speed='-',chartNote='',message='',link='',question='',questionTitle='',questionText='')
+    shown(vars(),'QVariantList',tasks=TASKS,credits=CREDITS,support=SUPPORT,points=[],steps=[],chart=[],values=[],disks=[])
+    shown(vars(),str,version='',page='home',home=HOME,licences=HOME+'/blob/main/THIRD-PARTY.md',folder='',lastCopy='',search='looking',count='',heading='',note='',detail='',warning='',spent='0:00',left='-',speed='-',chartNote='',message='',link='',question='',questionTitle='',questionText='')
     def __init__(self,engine,version,folder):
         super().__init__();self._values={};self.engine=engine;self.version=version;self.task='';self.reply=None;self.target='';self.track=Tracker();self.place(Path(folder))
         # Signals carry the messages of the working thread to the thread of the window.
@@ -56,7 +56,12 @@ class Bridge(QObject):
     # ---- called by the window
     @Slot(str)
     def go(self,page):
-        if not self.running:self.look();self.page=page
+        if page=='credits':
+            if self.page!=page:self.before,self.page=self.page,page # Also during a task, which continues.
+        elif not self.running:self.look();self.page=page
+    before='home'
+    @Slot()
+    def closeCredits(self):self.page=self.before
     @Slot(str)
     def choose(self,task):
         self.task=task;points=['The NAS is switched on and connected to your internet box with a network cable.','This PC is plugged into the mains and connected to the same internet box.','Nobody is using the NAS. Its files will be unavailable for a while.','You can reach the power cable of the NAS.']

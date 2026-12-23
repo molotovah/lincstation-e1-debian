@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs on the new Debian system: install OpenMediaVault and create the console user."""
-import json,os,shutil,subprocess,sys
+import json,os,re,shutil,subprocess,sys,time
 from pathlib import Path
 from e1lib import require,run
 
@@ -19,6 +19,28 @@ def one_connection(smb):
     """Stop Windows from adding a second, slower connection over Wi-Fi to a copy that uses the cable. Returns True if the settings changed."""
     if 'multi channel' in smb['extraoptions']:return False
     smb['extraoptions']=(smb['extraoptions'].rstrip()+'\nserver multi channel support = no').lstrip();return True
+MARK=Path('/var/lib/lincstation-installing') # exists while packages are being installed
+KEEP=['--option','DPkg::Options::=--force-confdef','--option','DPkg::Options::=--force-confold']
+BEGIN=time.monotonic()
+def phase(name):print(f'[{time.monotonic()-BEGIN:.0f} s] {name}',flush=True)
+def damaged(report):
+    """Program files of 'dpkg --verify' whose contents differ. Settings (marked c) may differ."""
+    return [m[1] for l in report.splitlines() if (m:=re.match(r'..5......   (/(?:usr|bin|sbin|lib)/.*)',l))]
+def install_packages(cmd):
+    if MARK.exists():
+        # The power went off during an earlier attempt: finish what dpkg had started, and replace files that were not written completely.
+        phase('Repairing the interrupted installation');cmd('dpkg','--configure','-a','--force-confdef','--force-confold')
+        files=damaged(subprocess.run(['dpkg','--verify'],capture_output=True,text=True).stdout)
+        owners=sorted({l.split(':')[0] for f in files for l in subprocess.run(['dpkg-query','-S',f],capture_output=True,text=True).stdout.splitlines() if not l.startswith('diversion ')})
+        if owners:cmd('apt-get','update');cmd('apt-get','-y',*KEEP,'--reinstall','install',*owners)
+    MARK.touch();os.sync();phase('Reading the package lists')
+    cmd('curl','-fsSL','--retry','3','https://packages.openmediavault.io/archive.key','-o','/tmp/e1-omv-archive.key')
+    cmd('gpg','--dearmor','--yes','--output','/usr/share/keyrings/openmediavault-archive-keyring.gpg','/tmp/e1-omv-archive.key')
+    Path('/etc/apt/sources.list.d/openmediavault.list').write_text('deb [signed-by=/usr/share/keyrings/openmediavault-archive-keyring.gpg] https://packages.openmediavault.io/ synchrony main\n')
+    cmd('apt-get','update');phase('Installing the packages')
+    # Without this option dpkg waits for the slow flash memory after every file. One sync at the end does the same, and MARK covers a power cut.
+    cmd('apt-get','-y','--no-install-recommends','--option','Acquire::Retries=3',*KEEP,'--option','DPkg::Options::=--force-unsafe-io','install','psmisc','openmediavault')
+    os.sync();MARK.unlink()
 def main():
     import pwd # exists on Linux only; the tests also load this file on Windows
     require(os.geteuid()==0,'Root required');plan=json.loads(Path('/etc/lincstation-install.json').read_text());creds=json.load(sys.stdin)
@@ -29,15 +51,11 @@ def main():
     cmd('ssh-keygen','-A') # adds the key types that are missing; existing keys stay
     cmd('systemctl','enable','--now','systemd-resolved.service');cmd('resolvectl','dns','eth0',plan['dns'])
     if subprocess.run(['dpkg-query','-W','-f=${db:Status-Status}','openmediavault'],capture_output=True,text=True).stdout.strip()!='installed':
-        cmd('apt-get','update');cmd('apt-get','-y','--no-install-recommends','install','gnupg','curl','psmisc')
-        cmd('curl','-fsSL','https://packages.openmediavault.io/archive.key','-o','/tmp/e1-omv-archive.key')
-        cmd('gpg','--dearmor','--yes','--output','/usr/share/keyrings/openmediavault-archive-keyring.gpg','/tmp/e1-omv-archive.key')
-        Path('/etc/apt/sources.list.d/openmediavault.list').write_text('deb [signed-by=/usr/share/keyrings/openmediavault-archive-keyring.gpg] https://packages.openmediavault.io/ synchrony main\n')
-        cmd('apt-get','update');cmd('apt-get','-y','--no-install-recommends','--option','DPkg::Options::=--force-confdef','--option','DPkg::Options::=--force-confold','install','openmediavault')
+        install_packages(cmd)
         cmd('omv-confdbadm','populate')
     def read(model):return json.loads(run('omv-confdbadm','read',model))
     def update(model,value):cmd('omv-confdbadm','update',model,'-',input=json.dumps(value),text=True)
-    networks=read('conf.system.network.interface');matches=[n for n in networks if n['devicename']=='eth0']
+    phase('Setting up OpenMediaVault');networks=read('conf.system.network.interface');matches=[n for n in networks if n['devicename']=='eth0']
     require(len(matches)==1 and matches[0]['address']==plan['nas_ip'],'OMV did not import expected static eth0; use omv-firstaid before continuing')
     net=matches[0];net['altmacaddress']=plan['factory_mac'];update('conf.system.network.interface',net)
     ssh=read('conf.service.ssh');ssh.update(enable=True,passwordauthentication=False,permitrootlogin=True,pubkeyauthentication=True);update('conf.service.ssh',ssh)
@@ -63,10 +81,11 @@ def main():
     guide=Path('/usr/local/share/doc/lincstation/README.md')
     if guide.is_file():
         copy=home/'LINCSTATION-README.md';shutil.copy2(guide,copy);copy.chmod(0o644);os.chown(copy,u.pw_uid,u.pw_gid)
+    phase('Installing the latest updates')
     # OMV adds package sources while it configures itself. Its Updates page shows an error until the lists are read again.
-    cmd('apt-get','update');cmd('apt-get','-y','--option','DPkg::Options::=--force-confdef','--option','DPkg::Options::=--force-confold','upgrade')
+    cmd('apt-get','update');cmd('apt-get','-y',*KEEP,'upgrade')
     cmd('omv-rpc','-u','admin','Apt','enumerateUpgraded',stdout=subprocess.DEVNULL)
     cmd('systemctl','is-active','--quiet','ssh','nginx','openmediavault-engined','lincstation-boot-success')
     require(not run('dpkg','--audit'),'Package audit requires attention')
-    print('OpenMediaVault installed.')
+    phase('OpenMediaVault installed.')
 if __name__=='__main__':main()

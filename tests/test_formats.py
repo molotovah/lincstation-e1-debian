@@ -81,6 +81,8 @@ class Formats(unittest.TestCase):
             with self.assertRaises(RuntimeError):lib.sha_ahead(n,len(data)+512)
             with patch.object(lib.os,'readv',side_effect=OSError('bad sector')),self.assertRaises(OSError):lib.sha_ahead(n,len(data))
         finally:os.close(n)
+    def test_damaged_packages(self):
+        import finish_omv;self.assertEqual(finish_omv.damaged('??5?????? c /etc/a.conf\n??5??????   /usr/bin/curl\nmissing     /usr/share/doc/x\n??5??????   /var/x\n'),['/usr/bin/curl'])
     def test_tracker(self):
         now=[0.0];t=tracker.Tracker(lambda:now[0]);t.plan(['Reading LincOS','Copying LincOS to this PC','Starting LincOS again']);t.step(1,3,'Reading LincOS');now[0]=60
         t.step(2,3,'Copying LincOS to this PC');self.assertEqual(t.lengths,[60]);self.assertEqual(t.left(),32*60);shares=[]

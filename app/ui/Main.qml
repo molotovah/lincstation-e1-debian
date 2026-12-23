@@ -6,7 +6,7 @@ import QtQuick.Shapes
 
 ApplicationWindow {
     id: win
-    width: 1040; height: 700; minimumWidth: 940; minimumHeight: 640
+    width: 1040; height: 720; minimumWidth: 940; minimumHeight: 660
     visible: app.show
     title: "LincStation E1 Assistant"
     color: c.back
@@ -31,9 +31,11 @@ ApplicationWindow {
         arrow: "M5 12h14m0 0l-6-6m6 6l-6 6",
         back: "M19 12H5m0 0l6-6m-6 6l6 6",
         help: "M9.2 9.2a2.9 2.9 0 1 1 4 2.7c-.8.4-1.2 1-1.2 1.9M12 17.3v.1M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z",
+        heart: "M12 20s-7.5-4.6-7.5-10a4.2 4.2 0 0 1 7.5-2.6a4.2 4.2 0 0 1 7.5 2.6c0 5.4-7.5 10-7.5 10z",
         info: "M12 11v6M12 7.4v.1M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z",
         alert: "M12 3.5L22 20H2zM12 10v4.5M12 17.2v.1" })
 
+    function showSupport() { giving.open() }
     onClosing: (e) => { if (app.running && !app.leaving) { e.accepted = false; app.askLeave() } }
 
     component Icon: Item {
@@ -105,12 +107,11 @@ ApplicationWindow {
         Txt { text: app.version; color: win.c.faint; font.pixelSize: 13 }
         Item { Layout.fillWidth: true }
         Btn { kind: "quiet"; glyph: "help"; text: "Help"; onClicked: app.help() }
-        Btn { kind: "quiet"; glyph: "info"; text: "Credits"; visible: !app.running; onClicked: app.go("credits") }
     }
 
     Item {
         id: body
-        anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: parent.bottom; leftMargin: 44; rightMargin: 44; topMargin: 22; bottomMargin: 32 }
+        anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: foot.top; leftMargin: 44; rightMargin: 44; topMargin: 22; bottomMargin: 20 }
 
         // ---- home
         Page { name: "home"
@@ -290,21 +291,54 @@ ApplicationWindow {
         Page { name: "credits"
             ColumnLayout { anchors.fill: parent; spacing: 14
                 Title { text: "Credits"; Layout.bottomMargin: -6 }
-                Txt { Layout.fillWidth: true; color: win.c.soft; text: "This free project exists thanks to the work of many people. LincStation and OpenMediaVault belong to their owners, who do not take part in it." }
-                GridLayout { Layout.fillWidth: true; Layout.topMargin: 8; columns: 2; columnSpacing: 14; rowSpacing: 14
-                    Repeater { model: app.credits
-                        Card { id: cr; required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: 88; border.color: go.containsMouse || activeFocus ? win.c.accent : win.c.line; activeFocusOnTab: true
-                            Accessible.role: Accessible.Link; Accessible.name: modelData.name; Keys.onReturnPressed: app.open(modelData.url)
-                            Column { anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 20 } spacing: 3
-                                Txt { width: parent.width; text: cr.modelData.name; font.weight: Font.DemiBold; font.pixelSize: 16 }
-                                Txt { width: parent.width; text: cr.modelData.text; color: win.c.soft; font.pixelSize: 14; elide: Text.ElideRight; wrapMode: Text.NoWrap } }
-                            MouseArea { id: go; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.open(cr.modelData.url) } } } }
+                Card { Layout.fillWidth: true; Layout.topMargin: 10; implicitHeight: 148; border.color: win.c.accent
+                    RowLayout { anchors.fill: parent; anchors.margins: 28; spacing: 22
+                        Rectangle { width: 64; height: 64; radius: 19; color: win.c.accent
+                            Column { anchors.centerIn: parent; spacing: 6
+                                Repeater { model: 3; Rectangle { width: 34; height: 7; radius: 3.5; color: win.c.onAccent; opacity: 1 - index * .25 } } } }
+                        Column { Layout.fillWidth: true; spacing: 4
+                            Txt { text: "LincStation E1 Assistant"; font.pixelSize: 22; font.weight: Font.DemiBold; lineHeight: 1.2 }
+                            Txt { width: parent.width; text: "Made by molotovah. Free, with open source code under the MIT licence."; color: win.c.soft } }
+                        Btn { kind: "soft"; text: "GitHub"; onClicked: app.open(app.home) }
+                        Btn { glyph: "heart"; text: "Support"; onClicked: giving.open() } } }
+                Txt { text: "Built with"; font.weight: Font.Medium; color: win.c.soft; font.pixelSize: 14; Layout.topMargin: 12 }
+                Card { Layout.fillWidth: true; implicitHeight: parts.implicitHeight + 28
+                    Column { id: parts; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 20; rightMargin: 20 } spacing: 8
+                        Repeater { model: app.credits
+                            Item { id: cr; required property var modelData; width: parent.width; height: 24; activeFocusOnTab: true
+                                Accessible.role: Accessible.Link; Accessible.name: modelData.name; Keys.onReturnPressed: app.open(modelData.url)
+                                Row { anchors.fill: parent
+                                    Txt { width: 260; anchors.verticalCenter: parent.verticalCenter; text: cr.modelData.name; font.pixelSize: 13; font.underline: go.containsMouse || cr.activeFocus }
+                                    Txt { width: parent.width - 260; anchors.verticalCenter: parent.verticalCenter; text: cr.modelData.text; color: win.c.faint; font.pixelSize: 13; elide: Text.ElideRight; wrapMode: Text.NoWrap } }
+                                MouseArea { id: go; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.open(cr.modelData.url) } } } } }
+                Txt { Layout.fillWidth: true; color: win.c.faint; font.pixelSize: 12; text: "LincStation and OpenMediaVault belong to their owners, who do not take part in this project." }
                 Item { Layout.fillHeight: true }
                 Row { spacing: 12
-                    Btn { kind: "soft"; glyph: "back"; text: "Back"; onClicked: app.go("home") }
+                    Btn { kind: "soft"; glyph: "back"; text: "Back"; onClicked: app.closeCredits() }
                     Btn { kind: "soft"; glyph: "alert"; text: "Report a problem"; onClicked: app.report() }
                     Btn { kind: "quiet"; text: "All licences"; onClicked: app.open(app.licences) } }
             }
+        }
+    }
+
+    // ---- bottom band, on every page
+    component Small: Btn { implicitHeight: 28; leftPadding: 10; rightPadding: 10; font.pixelSize: 13; font.weight: Font.Medium }
+    Rectangle {
+        id: foot; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 40; color: win.c.card
+        Rectangle { width: parent.width; height: 1; color: win.c.line }
+        RowLayout { anchors.fill: parent; anchors.leftMargin: 44; anchors.rightMargin: 34; spacing: 4
+            Txt { text: "LincStation E1 Assistant, made by molotovah"; color: win.c.soft; font.pixelSize: 13 }
+            Small { kind: "quiet"; text: "Credits"; onClicked: app.go("credits") }
+            Item { Layout.fillWidth: true }
+            Small { id: thanks; kind: "quiet"; glyph: "heart"; text: "Support this project"; onClicked: giving.opened ? giving.close() : giving.open() }
+        }
+        Popup { id: giving; x: parent.width - width - 44; y: -height - 10; padding: 20; focus: true; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+            background: Rectangle { radius: 16; color: win.c.card; border.width: 1; border.color: win.c.line }
+            contentItem: Column { spacing: 14
+                Txt { width: 270; text: "This assistant is free. If it helped you, you can support its author."; color: win.c.soft; font.pixelSize: 14 }
+                Row { spacing: 10
+                    Repeater { model: app.support
+                        Btn { required property var modelData; kind: "soft"; text: modelData.name; onClicked: { app.open(modelData.url); giving.close() } } } } }
         }
     }
 

@@ -21,6 +21,7 @@ class Window(unittest.TestCase):
             while not check():self.assertLess(time.time(),end);qt.processEvents();time.sleep(.005)
         app.choose('install');app.connectPage();until(lambda:app.search=='found');app.start(' 192.168.1.50 ','secret');until(lambda:app.question=='erase')
         self.assertEqual((app.page,app.running,app.stepCount,app.detail,app.fraction),('working',True,2,'Half',.5));app.go('home');self.assertEqual(app.page,'working')
+        app.go('credits');app.go('credits');self.assertEqual((app.page,app.running),('credits',True));app.closeCredits();self.assertEqual(app.page,'working')
         # Trying to close, then keeping the work, must bring the first question back.
         window=qml.rootObjects()[0];self.assertFalse(window.close());self.assertTrue(window.isVisible());self.assertEqual(app.question,'leave');app.answer(False);self.assertEqual((app.question,answers),('erase',[]))
         app.answer(True);until(lambda:app.page=='result');self.assertEqual(answers,[('192.168.1.50','secret',True)])
