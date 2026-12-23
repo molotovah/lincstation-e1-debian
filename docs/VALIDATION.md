@@ -28,8 +28,8 @@ Tried once on the second E1, on 2026-12-22, with a development version. The assi
 - A newer Linux kernel than 6.12.113.
 - Repair through Rockchip maskrom mode, if both boot slots are lost.
 - Other LincOS versions, other E1 board revisions, NVMe disks.
-- Bluetooth sound, keyboards and mice.
-- Writing to a USB disk on the bottom rear port, and USB devices other than a storage stick.
+- Sound from the NAS to Bluetooth headphones or speakers, and Bluetooth keyboards and mice.
+- USB devices other than a storage stick.
 - A desktop and 3D graphics on the second E1.
 - HDMI in 4K at 60 Hz, and surround sound.
 - The 2.5 Gbit/s link on the second E1: its network runs at 1 Gbit/s.
@@ -95,7 +95,8 @@ The E1 uses a Realtek **RTL8822CS** module: Wi-Fi over SDIO (`mmc1`, ID `024c:c8
 
 - Joining a WPA2 network from the OpenMediaVault web page worked, with a fixed address. The connection came back by itself after a restart.
 - Speed over SSH with v1.0.1: about 3 MB/s from the NAS and 6.5 MB/s to the NAS. The cause was found and fixed on this NAS: see [Slow Wi-Fi](WIFI.md) for the cause, the fix and the results. The new images that include the fix have not been installed on a real NAS yet. Ethernet is much faster: 92 MB/s when writing to a shared folder.
-- Bluetooth: the NAS found an iPhone and paired with it through `bluetoothctl`, with a code to confirm. The iPhone disconnected just after, and no Bluetooth service was used. Reconnection and sound were not tested.
+- Bluetooth: the NAS found an iPhone and paired with it through `bluetoothctl`, with a code to confirm. The iPhone disconnected just after, because the NAS offered no service that it could use.
+- Bluetooth sound: with the packages `bluez-alsa-utils` and `alsa-utils` added, the iPhone connected to the NAS as to a speaker (SBC, 44.1 kHz, 328 kbit/s), and the NAS played its music on a TV over HDMI. The sound, the volume control and the pause button were checked by the user, and the logs showed no error. The recorded playback was short, about 35 seconds. The packages were then removed.
 - The kernel logged one `rtw88` warning, "firmware failed to ack driver for entering Deep Power mode". No loss of connection was seen.
 
 ## Wake-on-LAN and the clock
@@ -140,7 +141,7 @@ Tested on the second E1 on 2026-12-23, with OpenMediaVault 8.9.4-1 and one SanDi
 | Rear, bottom (USB 2.0) | 480 Mbit/s | 256 MiB | 37.7 MB/s |
 | Front, blue (USB 3) | 5 Gbit/s | 1 GiB | 241 MB/s |
 
-Writing was tested on the front port, on the NTFS partition of the stick: a 512 MiB file was written at 57 MB/s, including the final flush. The partition was then unmounted and mounted again, and the file was read back at 201 MB/s with the same SHA-256. The same test with 256 MiB on the top rear port gave 26 MB/s when writing and 34 MB/s when reading, also with the same SHA-256.
+Writing was tested on the front port, on the NTFS partition of the stick: a 512 MiB file was written at 57 MB/s, including the final flush. The partition was then unmounted and mounted again, and the file was read back at 201 MB/s with the same SHA-256. The same test with 256 MiB on the rear ports gave 26 MB/s (top) and 28 MB/s (bottom) when writing, and 34 MB/s on both when reading, also with the same SHA-256.
 
 No error was seen. On the first try, the stick was not detected in the bottom rear port. It was detected after it was taken out and pushed in again.
 

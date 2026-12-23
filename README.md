@@ -17,7 +17,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | :-: | --- | --- |
 | ✅ | **Both disk bays** | Two disks in a mirror, checked without error |
 | ✅ | **Network cable** | 92 MB/s to a shared folder on a 1 Gbit/s network. The first unit also ran at 2.5 Gbit/s |
-| ✅ | **USB ports** | All three read a USB stick: 241 MB/s on the blue front port (USB 3), and 38 MB/s on the two rear ports (USB 2.0). Writing was checked on the front port and one rear port |
+| ✅ | **USB ports** | All three read a USB stick: 241 MB/s on the blue front port (USB 3), and 38 MB/s on the two rear ports (USB 2.0). Writing was checked on all three |
 | ✅ | **Wi-Fi**, 2.4 and 5 GHz | 13 MB/s to the NAS and 7 MB/s from the NAS, with a Windows copy on 5 GHz and the [best settings](#questions) |
 | ✅ | **Fan control** | Follows the temperature, with three profiles: quiet, balanced and performance |
 | ✅ | **Front lights** | One light for each disk, and one for the network cable |
@@ -32,7 +32,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | :-: | --- | --- |
 | 🟡 | **HDMI picture and sound** | Clean picture on a 4K TV, in 1080p at 60 Hz and in 4K at 30 Hz, with stereo sound. The assistant installs no desktop and no video player |
 | 🟡 | **Hardware video decoding** | H.264 in 1080p at 30 images per second, checked on both units, in programs that support it. It is too slow for 60 images per second. The decoder also lists MPEG-2 and VP8 |
-| 🟡 | **Bluetooth** | Finds devices, and paired with an iPhone. Sound is not tested, and the assistant installs no program that uses Bluetooth |
+| 🟡 | **Bluetooth** | Paired with an iPhone, and played its music on a TV through the NAS. This needs extra software that the assistant does not install. Bluetooth headphones and speakers are not tested |
 
 **Does not work, or is not tested**
 
