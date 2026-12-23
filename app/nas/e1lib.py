@@ -27,7 +27,7 @@ def sha_device(path):
     try:
         total=os.lseek(f,0,os.SEEK_END);os.lseek(f,0,os.SEEK_SET)
         with mmap.mmap(-1,4194304) as buf:
-            while n:=os.readv(f,[buf]):h.update(memoryview(buf)[:n]);done+=n;report('Checking '+Path(path).name+' on the NAS',done,total)
+            while n:=os.readv(f,[buf]):h.update(memoryview(buf)[:n]);done+=n;report('Checking the memory of the NAS',done,total)
     finally:os.close(f)
     return h.hexdigest()
 def sha(path):
