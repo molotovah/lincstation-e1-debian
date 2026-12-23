@@ -61,7 +61,7 @@ You need only this one file. The assistant downloads the rest by itself.
 | **1** | [Get ready](#1-get-ready) (always first) | 10 min | Nothing |
 | **2** | [Back up LincOS](#2-back-up-lincos) | about 25 min | Nothing |
 | **3** | [Install OpenMediaVault](#3-install-openmediavault) | about 40 min, with its backup | LincOS |
-| **4** | [Go back to LincOS](#4-go-back-to-lincos) | 15 to 30 min | OpenMediaVault |
+| **4** | [Go back to LincOS](#4-go-back-to-lincos) | about 15 min | OpenMediaVault |
 | **?** | [Solve a problem](#problems) | | |
 
 The assistant never writes to your hard disks. It keeps the PC awake while it works, but keep a laptop open. The times were [measured on a real NAS](docs/VALIDATION.md#how-long-it-takes).

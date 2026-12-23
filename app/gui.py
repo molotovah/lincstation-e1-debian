@@ -13,7 +13,7 @@ UI=Path(__file__).resolve().parent/'ui'
 TASKS=[
     dict(key='backup',title='Back up LincOS',text='Makes a copy of the NAS system on this PC. Nothing is erased.',time='About 25 min'),
     dict(key='install',title='Install OpenMediaVault',text='Makes a backup first if there is none, then replaces LincOS.',time='About 40 min'),
-    dict(key='restore',title='Go back to LincOS',text='Puts LincOS back from your backup. OpenMediaVault is erased.',time='About 30 min')]
+    dict(key='restore',title='Go back to LincOS',text='Puts LincOS back from your backup. OpenMediaVault is erased.',time='About 15 min')]
 CREDITS=[dict(name=n,text=t,url=u) for n,t,u in (
     ('bourbonicfisky','Made Debian run on the LincStation E1 first.','https://github.com/bourbonicfisky/lincstation-e1-debian'),
     ('OpenMediaVault','The NAS system installed by the assistant.','https://www.openmediavault.org'),
