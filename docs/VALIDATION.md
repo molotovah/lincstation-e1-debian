@@ -202,3 +202,5 @@ A 20-second 1080p30 H.264 High-profile clip (600 frames), decoded to `fakesink`:
 - The 1080p30 clip played on a TV over HDMI at 30 fps, with no dropped frame reported and 18% of total CPU. By eye, the movement was smooth and the picture was clean.
 - That playback used the RGA block to convert the picture, and set the TV to 1080p: `v4l2slh264dec ! v4l2convert ! video/x-raw,format=BGRx,width=1920,height=1080 ! queue ! kmssink driver-name=rockchip connector-id=70 force-modesetting=true`.
 - Sending the decoded picture directly to `kmssink`, with the TV in 4K, failed with "drmModeSetPlane failed: No space left on device". The cause was not investigated.
+
+**H.265, VP9 and 4K H.264** (sources read on 2026-12-23, nothing tried on an E1): these need the other decoder of the RK3568, called VDPU346. The official Linux sources, up to version 7.4, have no support for it in the `rkvdec` driver and no node for it in the device tree. A newer Debian kernel alone would therefore not help. Patches were [posted in January 2026](https://lkml.org/lkml/2026/1/10/140) for H.264 and HEVC, but are not in those sources. Using them means building and maintaining a modified kernel.

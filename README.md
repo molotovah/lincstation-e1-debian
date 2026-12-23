@@ -40,7 +40,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | :-: | --- | --- |
 | ❌ | **Start from the network** (Wake-on-LAN) | The network card has no link when the NAS is off |
 | ❌ | **Standby** | The NAS froze in our test. Do not use the standby modes of OpenMediaVault |
-| ❌ | **Hardware decoding of H.265, VP9 and 4K H.264** | Not available with this Linux kernel |
+| ❌ | **Hardware decoding of H.265, VP9 and 4K H.264** | The E1 has a second decoder for them, but Linux does not support it yet, even in version 7.4 |
 | ❔ | **NVMe disks** | Not tested yet |
 
 All results, with their conditions: [What was tested](docs/VALIDATION.md). The Wi-Fi speed needs v1.0.2 or newer, and the lights need v1.0.3 or newer.
