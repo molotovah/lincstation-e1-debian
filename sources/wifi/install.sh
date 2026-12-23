@@ -8,6 +8,8 @@ K=$(uname -r)
 [ "$(modinfo -F vermagic ./e1_sdio_1v8.ko | cut -d' ' -f1)" = "$K" ] || { echo "The module is not for kernel $K. See sources/wifi/rebuild.sh." >&2; exit 1; }
 install -D -m 644 e1_sdio_1v8.ko "/lib/modules/$K/updates/e1_sdio_1v8.ko"; depmod "$K"
 install -m 755 templates/lincstation-wifi /usr/local/sbin/lincstation-wifi
-for u in lincstation-disks.service lincstation-wifi.service lincstation-wifi-roam.service lincstation-wifi-roam.timer; do install -m 644 "templates/$u" "/etc/systemd/system/$u"; done
-systemctl daemon-reload; systemctl enable lincstation-disks.service lincstation-wifi.service lincstation-wifi-roam.timer
+install -m 755 templates/lincstation-net /usr/local/sbin/lincstation-net
+install -m 644 templates/lincstation-net.conf /etc/sysctl.d/50-lincstation-net.conf
+for u in lincstation-net.service lincstation-disks.service lincstation-wifi.service lincstation-wifi-roam.service lincstation-wifi-roam.timer; do install -m 644 "templates/$u" "/etc/systemd/system/$u"; done
+systemctl daemon-reload; systemctl enable lincstation-net.service lincstation-disks.service lincstation-wifi.service lincstation-wifi-roam.timer
 echo "Installed. Restart the NAS, then check with: lincstation-wifi status"

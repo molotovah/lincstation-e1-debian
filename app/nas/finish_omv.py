@@ -15,6 +15,10 @@ def watch_disks(call):
     # "standby": a sleeping disk is left asleep.
     if not settings['enable']:call('Smart','setSettings',dict(settings,enable=True,powermode='standby'))
     call('Config','applyChanges',dict(modules=['smartmontools'],force=True));return added
+def one_connection(smb):
+    """Stop Windows from adding a second, slower connection over Wi-Fi to a copy that uses the cable. Returns True if the settings changed."""
+    if 'multi channel' in smb['extraoptions']:return False
+    smb['extraoptions']=(smb['extraoptions'].rstrip()+'\nserver multi channel support = no').lstrip();return True
 def main():
     import pwd # exists on Linux only; the tests also load this file on Windows
     require(os.geteuid()==0,'Root required');plan=json.loads(Path('/etc/lincstation-install.json').read_text());creds=json.load(sys.stdin)
@@ -37,6 +41,8 @@ def main():
     require(len(matches)==1 and matches[0]['address']==plan['nas_ip'],'OMV did not import expected static eth0; use omv-firstaid before continuing')
     net=matches[0];net['altmacaddress']=plan['factory_mac'];update('conf.system.network.interface',net)
     ssh=read('conf.service.ssh');ssh.update(enable=True,passwordauthentication=False,permitrootlogin=True,pubkeyauthentication=True);update('conf.service.ssh',ssh)
+    smb=read('conf.service.smb')
+    if one_connection(smb):update('conf.service.smb',smb) # used when the owner switches file sharing on
     tm=read('conf.system.time');tm['timezone']=plan['timezone'];update('conf.system.time',tm)
     user=plan['user']
     try:u=pwd.getpwnam(user)

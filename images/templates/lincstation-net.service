@@ -1,0 +1,11 @@
+[Unit]
+Description=Use the network cable before Wi-Fi
+After=systemd-networkd.service
+
+[Service]
+ExecStart=/usr/local/sbin/lincstation-net watch
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

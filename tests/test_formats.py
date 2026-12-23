@@ -32,6 +32,14 @@ class Formats(unittest.TestCase):
         for name in ('lincstation-leds','lincstation-leds.service'):self.assertIn("'"+name+"'" if '.' in name else 'templates/'+name,text)
         for setting in ('AllowSuspend=no','AllowHibernation=no'):self.assertIn(setting,text)
         compile((images/'templates/lincstation-leds').read_text(encoding='utf-8'),'lincstation-leds','exec')
+    def test_cable_before_wifi(self):
+        import finish_omv
+        for script in (APP.parent/'images/build.py',APP.parent/'sources/wifi/install.sh'):
+            text=script.read_text(encoding='utf-8')
+            for name in ('lincstation-net','lincstation-net.service','lincstation-net.conf'):self.assertIn(name,text)
+        smb={'extraoptions':''};self.assertTrue(finish_omv.one_connection(smb));self.assertEqual(smb['extraoptions'],'server multi channel support = no')
+        self.assertFalse(finish_omv.one_connection(smb))
+        smb={'extraoptions':'workgroup = HOME\n'};finish_omv.one_connection(smb);self.assertEqual(smb['extraoptions'],'workgroup = HOME\nserver multi channel support = no')
     def test_tracker(self):
         now=[0.0];t=tracker.Tracker(lambda:now[0]);t.plan(['Reading LincOS','Copying LincOS to this PC','Starting LincOS again']);t.step(1,3,'Reading LincOS');now[0]=60
         t.step(2,3,'Copying LincOS to this PC');self.assertEqual(t.lengths,[60]);self.assertEqual(t.left(),32*60);shares=[]

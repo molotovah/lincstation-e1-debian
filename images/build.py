@@ -55,6 +55,10 @@ def build(out,version):
     put('etc/default/lincstation-fan',(BASE/'templates/lincstation-fan.default').read_text())
     # Standby freezes the E1 with this kernel. This blocks the sleep key of a keyboard and the standby modes of OpenMediaVault.
     put('etc/systemd/sleep.conf.d/50-lincstation.conf','[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowHybridSleep=no\nAllowSuspendThenHibernate=no\n')
+    # The cable before Wi-Fi; see docs/WIFI.md.
+    put('usr/local/sbin/lincstation-net',(BASE/'templates/lincstation-net').read_text(),0o755)
+    put('etc/systemd/system/lincstation-net.service',(BASE/'templates/lincstation-net.service').read_text())
+    put('etc/sysctl.d/50-lincstation-net.conf',(BASE/'templates/lincstation-net.conf').read_text())
     # The Wi-Fi fix; see docs/WIFI.md.
     module=root/'lib/modules'/KERNEL/'updates/e1_sdio_1v8.ko';module.parent.mkdir(exist_ok=True);shutil.copy2(BASE/'e1_sdio_1v8.ko',module);module.chmod(0o644)
     chroot('depmod',KERNEL);require(run('chroot',root,'modinfo','-k',KERNEL,'-F','vermagic','e1_sdio_1v8').split()[0]==KERNEL,'The Wi-Fi module is for another kernel')
@@ -63,7 +67,7 @@ def build(out,version):
     for name in ('lincstation-disks.service','lincstation-leds.service','lincstation-wifi.service','lincstation-wifi-roam.service','lincstation-wifi-roam.timer'):put('etc/systemd/system/'+name,(BASE/'templates'/name).read_text())
     put('usr/local/bin/lincstation-help',(BASE/'templates/lincstation-help').read_text(),0o755)
     put('etc/update-motd.d/90-lincstation',(BASE/'templates/lincstation-motd').read_text(),0o755)
-    chroot('systemctl','enable','ssh','systemd-networkd','systemd-resolved','systemd-timesyncd','lincstation-boot-success','lincstation-fan','lincstation-disks','lincstation-leds','lincstation-wifi','lincstation-wifi-roam.timer')
+    chroot('systemctl','enable','ssh','systemd-networkd','systemd-resolved','systemd-timesyncd','lincstation-boot-success','lincstation-fan','lincstation-disks','lincstation-leds','lincstation-wifi','lincstation-wifi-roam.timer','lincstation-net')
     (root/'run/sshd').mkdir(exist_ok=True)
     # Check the SSH configuration, then remove the host keys: the app gives every NAS its own.
     chroot('ssh-keygen','-A');chroot('/usr/sbin/sshd','-t')

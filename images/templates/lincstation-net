@@ -1,0 +1,28 @@
+#!/bin/sh
+# LincStation E1: use the network cable before Wi-Fi.
+#   lincstation-net apply    put the local routes of Wi-Fi after those of the cable
+#   lincstation-net watch    do it now, and after each change of the routes (run by lincstation-net.service)
+# Without this, Linux uses the card that was connected first. After the cable has been
+# unplugged and plugged in again, that is Wi-Fi, until the next restart.
+set -u
+DEV=wlan0
+METRIC=600
+
+apply() {
+    ip -4 route show dev "$DEV" proto kernel scope link | while read -r net rest; do
+        case " $rest " in *" metric "*) continue;; esac
+        src=$(echo "$rest" | sed -n 's/.*src \([0-9.]*\).*/\1/p'); [ -n "$src" ] || continue
+        # Add the new route before removing the old one: the connection stays up.
+        ip -4 route replace "$net" dev "$DEV" proto kernel scope link src "$src" metric "$METRIC" &&
+            ip -4 route del "$net" dev "$DEV" proto kernel scope link src "$src" metric 0 &&
+            echo "$net: Wi-Fi is now used after the cable"
+    done
+}
+
+case "${1:-}" in
+apply) apply;;
+watch)
+    # The monitor starts first, so that no change is missed.
+    ip -4 monitor route | { apply; while read -r line; do case "$line" in *"dev $DEV"*) apply;; esac; done; };;
+*) echo "usage: lincstation-net apply|watch" >&2; exit 2;;
+esac
