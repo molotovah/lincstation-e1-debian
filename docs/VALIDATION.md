@@ -30,7 +30,7 @@ Tried once on the second E1, on 2026-12-22, with a development version. The assi
 - Other LincOS versions, other E1 board revisions, NVMe disks.
 - Bluetooth pairing.
 - Writing to a USB disk on the bottom rear port, and USB devices other than a storage stick.
-- Video playback, a desktop and 3D graphics on the second E1.
+- A desktop and 3D graphics on the second E1.
 - HDMI in 4K at 60 Hz, and surround sound.
 - The 2.5 Gbit/s link on the second E1: its network runs at 1 Gbit/s.
 
@@ -152,7 +152,7 @@ Tested on the second E1 on 2026-12-23, with OpenMediaVault 8.9.4-1 and a Hisense
 | 1920x1080 at 60 Hz | Sharp colour bars | Left and right voices on the correct side |
 | 3840x2160 at 30 Hz | Sharp pattern | Left and right voices on the correct side |
 
-With this TV, Linux offers 4K at 24, 25 and 30 Hz, but not at 60 Hz. This test shows still pictures: it does not test video playback.
+With this TV, Linux offers 4K at 24, 25 and 30 Hz, but not at 60 Hz. This test shows still pictures. For video, see [Hardware video decoding](#hardware-video-decoding).
 
 ## Power button and power cut
 
@@ -189,3 +189,15 @@ A 20-second 1080p30 H.264 High-profile clip (600 frames), decoded to `fakesink`:
 - GStreamer ranks `v4l2slh264dec` (primary + 1) above `avdec_h264` (primary), and `playbin` chose the hardware decoder automatically.
 - VLC and mpv decode through Debian's FFmpeg, which supports only stateful V4L2 decoders, so they can't use this one.
 - Parole was installed (4 packages, nothing removed), but it wasn't launched against a display. Its automatic decoder choice comes from the `playbin` test above.
+
+**Results on the second E1** (2026-12-23, OpenMediaVault 8.9.4-1, kernel 6.12.113, GStreamer 1.26.2, `performance` governor), with synthetic 20-second H.264 High clips at about 10 Mbit/s:
+
+| Test | Hardware (`v4l2slh264dec`) | Software (`avdec_h264`) |
+| --- | --- | --- |
+| 1080p30 clip, fastest possible decode | 35 fps, 21% of total CPU | 48 fps, 88% of total CPU |
+| 1080p60 clip, fastest possible decode | 35 fps, 20% of total CPU | Not measured |
+
+- All 600 frames of the 1080p30 clip were identical with both decoders (SHA-1 per frame, in I420).
+- The 1080p30 clip played on a TV over HDMI at 30 fps, with no dropped frame reported and 18% of total CPU. By eye, the movement was smooth and the picture was clean.
+- That playback used the RGA block to convert the picture, and set the TV to 1080p: `v4l2slh264dec ! v4l2convert ! video/x-raw,format=BGRx,width=1920,height=1080 ! queue ! kmssink driver-name=rockchip connector-id=70 force-modesetting=true`.
+- Sending the decoded picture directly to `kmssink`, with the TV in 4K, failed with "drmModeSetPlane failed: No space left on device". The cause was not investigated.
