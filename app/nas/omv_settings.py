@@ -11,6 +11,7 @@ from pathlib import Path
 from e1lib import require
 CONFIG=Path('/etc/openmediavault/config.xml');CID=Path('/sys/block/mmcblk0/device/cid');SHADOW=Path('/etc/shadow')
 OWN={'openmediavault','openmediavault-keyring','openmediavault-salt'}
+ESSENTIAL={'fstab','nginx','phpfpm','samba','ssh','systemd-networkd'}
 FORMAT=1
 person=lambda n:1000<=n<60000
 def output(*args,feed=None):return subprocess.run(args,input=feed,capture_output=True,text=True,check=True).stdout
@@ -27,9 +28,12 @@ def save():
         groups=[dict(name=g.gr_name,gid=g.gr_gid) for g in grp.getgrall() if person(g.gr_gid)],
         users=[dict(name=u.pw_name,uid=u.pw_uid,group=grp.getgrgid(u.pw_gid).gr_name,comment=u.pw_gecos,home=u.pw_dir,shell=u.pw_shell,password=hashes[u.pw_name],groups=member(u.pw_name)) for u in pwd.getpwall() if person(u.pw_uid)],
         samba=output('pdbedit','-L','-w'),samba_sid=output('net','getlocalsid').split()[-1])
+def parse(text):
+    """Keep the comments: OpenMediaVault cannot read an empty list that has lost its comment."""
+    return ET.fromstring(text,ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)))
 def merge(saved,fresh):
     """The saved settings, with the cable connection of the new installation: the assistant must still find the NAS."""
-    a,b=ET.fromstring(saved),ET.fromstring(fresh);old,new=a.find('./system/network/interfaces'),b.find('./system/network/interfaces')
+    a,b=parse(saved),parse(fresh);old,new=a.find('./system/network/interfaces'),b.find('./system/network/interfaces')
     require(a.tag==b.tag and old is not None and new is not None,'The saved settings are not complete');cable=[i for i in new if i.findtext('devicename')=='eth0'];require(len(cable)==1,'The new installation has no cable connection')
     for i in [i for i in old if i.findtext('devicename')=='eth0']:old.remove(i)
     old.insert(0,cable[0]);return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+ET.tostring(a,encoding='unicode')+'\n'
@@ -41,10 +45,18 @@ def check(data,installed):
     require(subprocess.run(['dpkg','--compare-versions',data['version'],'le',installed]).returncode==0,'They come from a newer OpenMediaVault, '+data['version'])
     require(not missing_disks(data['config']),'A disk that they use is not connected')
 def deploy():
-    quiet('systemctl','restart','openmediavault-engined')
-    for stage in ('prepare','deploy'):quiet('omv-salt','stage','run','--quiet',stage)
+    """Apply all settings. Returns the less important parts that did not work; an important one is an error."""
+    quiet('systemctl','restart','openmediavault-engined');quiet('omv-salt','stage','run','--quiet','prepare');failed=[]
+    try:quiet('omv-salt','stage','run','--quiet','deploy')
+    except RuntimeError:
+        # One part that fails makes the whole command fail: find out which.
+        for part in output('omv-salt','deploy','list').split():
+            try:quiet('omv-salt','deploy','run','--quiet',part)
+            except RuntimeError:failed.append(part)
+        bad=[p for p in failed if p in ESSENTIAL];require(not bad,'OpenMediaVault could not apply: '+', '.join(bad))
     Path('/var/lib/openmediavault/dirtymodules.json').write_text('[]')
     for name in ('openmediavault-engined','nginx','ssh'):quiet('systemctl','is-active','--quiet',name)
+    return failed
 def add_people(data,undo):
     for g in data['groups']:
         try:require(grp.getgrnam(g['name']).gr_gid==g['gid'],'The group '+g['name']+' has another number now')
@@ -70,7 +82,7 @@ def load(data):
         add_people(data,undo);CONFIG.write_text(merged);quiet('omv-confdbadm','migrate','conf',data['version'])
         smb=json.loads(output('omv-confdbadm','read','conf.service.smb'))
         if one_connection(smb):output('omv-confdbadm','update','conf.service.smb','-',feed=json.dumps(smb))
-        add_samba(data);deploy();return dict(ok=True)
+        add_samba(data);return dict(ok=True,failed=deploy())
     except Exception as e:
         reason=str(e);print('Settings not restored:',reason,file=sys.stderr)
         if CONFIG.read_text()!=fresh or undo:
@@ -78,7 +90,8 @@ def load(data):
             for command in reversed(undo):
                 if command[0]=='userdel':subprocess.run(['pdbedit','-x',command[1]],capture_output=True)
                 subprocess.run(command,capture_output=True)
-            deploy()
+            try:deploy()
+            except Exception as e:reason+='. The default settings also need a check: '+str(e)
         return dict(ok=False,reason=reason)
 def main():
     require(os.geteuid()==0,'Root required')

@@ -331,7 +331,9 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
         return self.ui.ask('yesno','Put your settings back?',text)
     def load_settings(self):
         self.ui.progress(None,'OpenMediaVault applies your settings');result=self.settings_tool('load',(self.folder/SETTINGS).read_bytes())
-        if result['ok']:self.settings_note='Your OpenMediaVault settings are back.';self.settings_done('restored')
+        if result['ok']:
+            self.settings_note='Your OpenMediaVault settings are back.';self.settings_done('restored')
+            if result.get('failed'):self.settings_note+=' These parts could not be applied, check them in OpenMediaVault: '+', '.join(result['failed'])+'.'
         else:self.settings_note='Your settings could NOT be put back: '+result['reason']+'. OpenMediaVault has its default settings. Your copy is still in the backup folder: choose the same task again to retry.'
     settings_note=''
     def settings_done(self,answer):save(self.folder/'omv-settings-done.json',dict(answer=answer))

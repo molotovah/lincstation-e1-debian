@@ -31,7 +31,7 @@
 
 | Area | ❔ |
 | --- | --- |
-| **Installation** | Interrupting a task on a real NAS · the new window and the Linux program on a real NAS · installing the images of v1.0.2 or newer |
+| **Installation** | Putting the OpenMediaVault settings back on a real NAS · interrupting a task on a real NAS · the new window and the Linux program on a real NAS · installing the images of v1.0.2 or newer |
 | **System** | Linux newer than 6.12.113 · other LincOS versions · other E1 board revisions · repair through Rockchip maskrom mode, if both boot slots are lost |
 | **Disks and USB** | NVMe disks · other USB devices than a stick and a keyboard |
 | **Network** | 2.5 Gbit/s on unit 2: its network runs at 1 Gbit/s |
@@ -68,6 +68,18 @@ The versions are v1.0.0 betas. The first three tasks ran one after the other fro
 > **The new window has not run a task on a real NAS yet.** On Windows, v1.0.0-beta.7 found the real NAS, but no task was started. The Linux program has not been tried on a desktop PC.
 
 **Disk monitoring** was applied twice in a row to the installed OpenMediaVault: both disks are watched, with one weekly test each. It has not run as part of a full installation yet.
+
+**OpenMediaVault settings**, saved before a return to LincOS and put back after a new installation (2026-12-23, not in v1.0.4):
+
+| | Test | Result |
+| :-: | --- | --- |
+| ✅ | Saving, on unit 2 | Shared folders, users, network and tasks were in the copy. The NAS was only read |
+| ✅ | Putting them back, on OMV 8.9.4-1 in a container on a PC | Four shared folders, a user with the same passwords, SMB, mounts and tasks came back |
+| ✅ | Settings of another NAS, or a missing disk | Refused, nothing changed |
+| ✅ | A provoked failure of SMB | The previous settings came back, and the new user was removed |
+| ✅ | Interruptions, on the simulated NAS | Finished correctly each time |
+
+In the container, `cpupower` and `smartmontools` could not start, because it has no such hardware. The assistant reports such parts and keeps the rest.
 
 <details>
 <summary><b>Details: the command-line version that came before</b></summary>

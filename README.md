@@ -181,7 +181,15 @@ This password gives full control of the NAS. Do not share it.
 ## 4. Go back to LincOS
 
 > [!CAUTION]
-> This erases OpenMediaVault, its settings, and files kept in the internal memory of the NAS. LincOS comes back as it was on the day of the backup.
+> This erases OpenMediaVault and files kept in the internal memory of the NAS. LincOS comes back as it was on the day of the backup.
+
+The assistant first saves the OpenMediaVault settings in your backup folder. If you install OpenMediaVault again later, it offers to put them back.
+
+| Comes back | Does not come back |
+| --- | --- |
+| Shared folders, users and their passwords, network and Wi-Fi, disk checks, scheduled tasks | Plugins, apps, and files that you changed by hand |
+
+The `admin` password is always the one in `LOGIN.txt`. The disks must be connected when the settings come back.
 
 1. Open the assistant on a PC that has your backup folder. If the folder is not in its usual place, click **Change folder**.
 2. Click **Go back to LincOS**.
