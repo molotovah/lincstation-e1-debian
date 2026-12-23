@@ -14,6 +14,7 @@ def new_key(comment):
 def port_open(host,port,timeout=2):
     try:socket.create_connection((host,port),timeout=timeout).close();return True
     except OSError:return False
+class Lost(RuntimeError):pass # The connection ended in the middle of a command.
 class Pinned(paramiko.MissingHostKeyPolicy):
     def __init__(self,expected):self.expected=expected
     def missing_host_key(self,client,hostname,key):
@@ -42,7 +43,7 @@ class Session:
         code=channel.recv_exit_status();channel.close()
         if problem:raise problem[0]
         text=''.join(errors).strip()
-        require(code!=-1,'The connection to the NAS was lost.')
+        if code==-1:raise Lost('The connection to the NAS was lost.')
         if check and code:error=RuntimeError((text.splitlines() or ['The NAS reported an error.'])[-1]);error.detail=text[-4000:];raise error
         return code,b''.join(chunks),text
     def put(self,data,dest):

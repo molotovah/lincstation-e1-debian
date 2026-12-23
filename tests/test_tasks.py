@@ -55,6 +55,13 @@ class Tasks(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'does not match the backup'):run('restore')
                 # Only the two restarts into recovery happened. Recovery still starts, and LincOS is not armed.
                 self.assertEqual((nas.mode,nas.slot,nas.boots),('recovery','a',boots+2));slots=nas.slots();self.assertNotEqual(slots,([14,0,1,0],[15,2,0,0]));nas.worn=None;run('restore');self.original(nas)
+    def test_lincos_cuts_the_connection_while_it_starts(self):
+        with world(self.dir) as (nas,run,folder):
+            for nas.flap_at in ('python3 /tmp/device.py','cat > /tmp/e1-boot-a.img'):
+                run('install');nas.flaps=3;run('restore');self.assertEqual(nas.flaps,0);self.original(nas)
+            run('install');nas.flaps=10**6
+            with self.assertRaisesRegex(OSError,'closed'):run('restore')
+            nas.flaps=0;run('restore');self.original(nas)
     def test_unknown_lincos_is_refused(self):
         with world(self.dir) as (nas,run,folder):
             nas.part(12).write_bytes(nas.stock[12][:-1]+b'x');before=nas.state()

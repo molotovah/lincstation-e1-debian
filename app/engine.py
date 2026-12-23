@@ -266,6 +266,18 @@ class Job:
         partial.replace(final);record['offline']=full;save(self.backups/'manifest.json',record)
     def leave_recovery(self):self.write('return-stock');self.restart('stock');self.original_slots()
     def original_slots(self):
+        """LincOS restarts its network while it finishes its start, which can cut the connection: connect again and repeat."""
+        deadline=time.time()+300
+        while True:
+            try:return self.put_slots_back()
+            except (OSError,EOFError,remote.paramiko.SSHException,remote.Lost) as e:
+                if time.time()>deadline or getattr(e,'filename',None) or getattr(e,'errno',None)==28:raise # A problem with a file of this PC is not a lost connection.
+            while True:
+                self.ui.progress(None,'LincOS is finishing its start');time.sleep(10)
+                try:self.open('stock');break
+                except (OSError,EOFError,RuntimeError,remote.paramiko.SSHException):
+                    if time.time()>deadline:raise
+    def put_slots_back(self):
         """LincOS runs again: put the original boot slot A back."""
         for attempt in range(20):
             self.probe=self.device('probe')
