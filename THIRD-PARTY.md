@@ -2,10 +2,10 @@
 
 ## In this repository
 
-- `sources/e1-board.dts`: E1 device tree from the Linux commit named in `sources/SOURCES.json`, adapted to Linux 6.12.113 (stock DTBO compatibility, power-off, always-on Wi-Fi supplies). GPL-2.0-or-later OR MIT; distributed here under the GPL. `images/board.dtb` is the tested compiled version. `sources/rebuild-dtb.sh` compiles it again.
-- `sources/kernel-tree/`: the Linux include files needed to compile it. Their notices are kept; `dependency-sources.json` gives the exact origin. GPL v2 text: `LICENSES/GPL-2`.
-- `sources/wifi/e1_sdio_1v8.c`: a small Linux kernel module written for this project, GPL-2.0. `images/e1_sdio_1v8.ko` is the tested compiled version. `sources/wifi/rebuild.sh` compiles it again.
-- `app/ui/Inter-*.ttf`: the [Inter](https://github.com/rsms/inter) typeface, reduced to European characters. Copyright 2020 The Inter Project Authors, SIL Open Font License 1.1: `LICENSES/OFL-1.1`.
+- `system/device-tree/e1-board.dts`: E1 device tree from the Linux commit named in `system/device-tree/SOURCES.json`, adapted to Linux 6.12.113 (stock DTBO compatibility, power-off, always-on Wi-Fi supplies). GPL-2.0-or-later OR MIT; distributed here under the GPL. `system/device-tree/board.dtb` is the tested compiled version. `sources/rebuild-dtb.sh` compiles it again.
+- `system/device-tree/kernel-tree/`: the Linux include files needed to compile it. Their notices are kept; `dependency-sources.json` gives the exact origin. GPL v2 text: `docs/licences/GPL-2`.
+- `system/wifi/driver/e1_sdio_1v8.c`: a small Linux kernel module written for this project, GPL-2.0. `system/wifi/e1_sdio_1v8.ko` is the tested compiled version. `system/wifi/driver/rebuild.sh` compiles it again.
+- `app/ui/Inter-*.ttf`: the [Inter](https://github.com/rsms/inter) typeface, reduced to European characters. Copyright 2020 The Inter Project Authors, SIL Open Font License 1.1: `docs/licences/OFL-1.1`.
 - Everything else is under the MIT licence in `LICENSE`.
 
 ## In the downloads

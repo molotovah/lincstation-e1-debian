@@ -5,6 +5,9 @@ Runs as root in a Debian 13 container (see .github/workflows/release.yml). The a
 import gzip,json,os,re,shutil,stat,subprocess,sys,zipfile
 from pathlib import Path
 BASE=Path(__file__).resolve().parent;REPO=BASE.parent
+def part(name):
+    """A file of this folder, by its name: system/fan/lincstation-fan for 'lincstation-fan'."""
+    return next(BASE.glob('*/'+name))
 sys.path.insert(0,str(REPO/'app/nas'))
 from e1lib import *
 
@@ -14,12 +17,12 @@ def build(out,version):
     require(machine in ('aarch64','x86_64'),'Unsupported architecture '+machine)
     require('VERSION_ID="13"' in Path('/etc/os-release').read_text(),'Debian 13 required')
     require(not out.exists(),'Choose a new output directory')
-    require(sha(BASE/'board.dtb')==DTB_SHA,'Tested device tree mismatch')
-    require(sha(BASE/'e1_sdio_1v8.ko')==WIFI_SHA,'Tested Wi-Fi module mismatch')
+    require(sha(part('board.dtb'))==DTB_SHA,'Tested device tree mismatch')
+    require(sha(part('e1_sdio_1v8.ko'))==WIFI_SHA,'Tested Wi-Fi module mismatch')
     out.mkdir(parents=True);root=out/'rootfs';ram=out/'ram'
     env=dict(os.environ,DEBIAN_FRONTEND='noninteractive',LC_ALL='C')
     subprocess.run(['apt-get','update'],env=env,check=True)
-    subprocess.run(['apt-get','-y','--no-install-recommends','install','ca-certificates','debootstrap','binutils','kmod',*(['qemu-user','qemu-user-binfmt'] if emulated else [])],env=env,check=True)
+    subprocess.run(['apt-get','-y','--no-install-recommends','install','ca-certificates','debootstrap','binutils','kmod',*(['qemu-user','qemu-user-binfmt','gcc-aarch64-linux-gnu','libc6-dev-arm64-cross'] if emulated else ['gcc','libc6-dev'])],env=env,check=True)
     if emulated:
         # x86-64 helper: the kernel hands ARM64 binaries to QEMU. The F (fix-binary) flag lets
         # chrooted ARM64 programs run without copying the emulator into the target root.
@@ -48,27 +51,31 @@ def build(out,version):
     (root/'root').chmod(0o700)
     put('etc/ssh/sshd_config.d/10-lincstation.conf','PermitRootLogin prohibit-password\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPubkeyAuthentication yes\n')
     chroot('passwd','-l','root')
-    put('usr/local/sbin/lincstation-boot-success',(BASE/'templates/lincstation-boot-success').read_text(),0o755)
-    put('etc/systemd/system/lincstation-boot-success.service',(BASE/'templates/lincstation-boot-success.service').read_text())
-    put('usr/local/sbin/lincstation-fan',(BASE/'templates/lincstation-fan').read_text(),0o755)
-    put('etc/systemd/system/lincstation-fan.service',(BASE/'templates/lincstation-fan.service').read_text())
-    for unit in ('lincstation-fan-drives.service','lincstation-fan-drives.timer'):put('etc/systemd/system/'+unit,(BASE/'templates'/unit).read_text())
-    put('etc/default/lincstation-fan',(BASE/'templates/lincstation-fan.default').read_text())
+    put('usr/local/sbin/lincstation-boot-success',part('lincstation-boot-success').read_text(),0o755)
+    put('etc/systemd/system/lincstation-boot-success.service',part('lincstation-boot-success.service').read_text())
+    put('usr/local/sbin/lincstation-fan',part('lincstation-fan').read_text(),0o755)
+    put('etc/systemd/system/lincstation-fan.service',part('lincstation-fan.service').read_text())
+    for unit in ('lincstation-fan-drives.service','lincstation-fan-drives.timer'):put('etc/systemd/system/'+unit,part(unit).read_text())
+    put('etc/default/lincstation-fan',part('lincstation-fan.default').read_text())
     # Standby freezes the E1 with this kernel. This blocks the sleep key of a keyboard and the standby modes of OpenMediaVault.
     put('etc/systemd/sleep.conf.d/50-lincstation.conf','[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowHybridSleep=no\nAllowSuspendThenHibernate=no\n')
     # The cable before Wi-Fi; see docs/WIFI.md.
-    put('usr/local/sbin/lincstation-net',(BASE/'templates/lincstation-net').read_text(),0o755)
-    put('etc/systemd/system/lincstation-net.service',(BASE/'templates/lincstation-net.service').read_text())
-    put('etc/sysctl.d/50-lincstation-net.conf',(BASE/'templates/lincstation-net.conf').read_text())
+    put('usr/local/sbin/lincstation-net',part('lincstation-net').read_text(),0o755)
+    put('etc/systemd/system/lincstation-net.service',part('lincstation-net.service').read_text())
+    put('etc/sysctl.d/50-lincstation-net.conf',part('lincstation-net.conf').read_text())
     # The Wi-Fi fix; see docs/WIFI.md.
-    module=root/'lib/modules'/KERNEL/'updates/e1_sdio_1v8.ko';module.parent.mkdir(exist_ok=True);shutil.copy2(BASE/'e1_sdio_1v8.ko',module);module.chmod(0o644)
+    module=root/'lib/modules'/KERNEL/'updates/e1_sdio_1v8.ko';module.parent.mkdir(exist_ok=True);shutil.copy2(part('e1_sdio_1v8.ko'),module);module.chmod(0o644)
     chroot('depmod',KERNEL);require(run('chroot',root,'modinfo','-k',KERNEL,'-F','vermagic','e1_sdio_1v8').split()[0]==KERNEL,'The Wi-Fi module is for another kernel')
-    put('usr/local/sbin/lincstation-wifi',(BASE/'templates/lincstation-wifi').read_text(),0o755)
-    put('usr/local/sbin/lincstation-leds',(BASE/'templates/lincstation-leds').read_text(),0o755)
-    for name in ('lincstation-disks.service','lincstation-leds.service','lincstation-wifi.service','lincstation-wifi-roam.service','lincstation-wifi-roam.timer'):put('etc/systemd/system/'+name,(BASE/'templates'/name).read_text())
-    put('usr/local/bin/lincstation-help',(BASE/'templates/lincstation-help').read_text(),0o755)
-    put('etc/update-motd.d/90-lincstation',(BASE/'templates/lincstation-motd').read_text(),0o755)
-    chroot('systemctl','enable','ssh','systemd-networkd','systemd-resolved','systemd-timesyncd','lincstation-boot-success','lincstation-fan','lincstation-fan-drives.timer','lincstation-disks','lincstation-leds','lincstation-wifi','lincstation-wifi-roam.timer','lincstation-net')
+    put('usr/local/sbin/lincstation-wifi',part('lincstation-wifi').read_text(),0o755)
+    put('usr/local/sbin/lincstation-leds',part('lincstation-leds').read_text(),0o755)
+    for name in ('lincstation-disks.service','lincstation-leds.service','lincstation-wifi.service','lincstation-wifi-roam.service','lincstation-wifi-roam.timer'):put('etc/systemd/system/'+name,part(name).read_text())
+    # Wake-on-LAN; see wake/standby.c.
+    (root/'usr/local/lib/lincstation').mkdir(parents=True,exist_ok=True);standby=root/'usr/local/lib/lincstation/standby'
+    subprocess.run(['aarch64-linux-gnu-gcc' if emulated else 'gcc','-static','-Os','-s','-Wall','-Werror','-o',str(standby),str(part('standby.c'))],check=True);standby.chmod(0o755)
+    put('usr/local/sbin/lincstation-wake',part('lincstation-wake').read_text(),0o755);put('etc/systemd/system/lincstation-wake.service',part('lincstation-wake.service').read_text())
+    put('usr/local/bin/lincstation-help',part('lincstation-help').read_text(),0o755)
+    put('etc/update-motd.d/90-lincstation',part('lincstation-motd').read_text(),0o755)
+    chroot('systemctl','enable','ssh','systemd-networkd','systemd-resolved','systemd-timesyncd','lincstation-boot-success','lincstation-fan','lincstation-fan-drives.timer','lincstation-wake','lincstation-disks','lincstation-leds','lincstation-wifi','lincstation-wifi-roam.timer','lincstation-net')
     (root/'run/sshd').mkdir(exist_ok=True)
     # Check the SSH configuration, then remove the host keys: the app gives every NAS its own.
     chroot('ssh-keygen','-A');chroot('/usr/sbin/sshd','-t')
@@ -117,17 +124,17 @@ def build(out,version):
     for d in (root,ram):
         for f in (d/'etc/ssh').glob('ssh_host_*'):f.unlink()
     subprocess.run(['chroot',str(ram),'/usr/bin/python3','-c','import json,hashlib,zlib,subprocess;print("RAM Python validated")'],check=True)
-    for name in ('recovery-init','installed-init','lincstation-wifi'):subprocess.run([str(ram/'bin/busybox'),'sh','-n',str(BASE/'templates'/name)],check=True)
+    for name in ('recovery-init','installed-init','lincstation-wifi'):subprocess.run([str(ram/'bin/busybox'),'sh','-n',str(part(name))],check=True)
     for d in ram.rglob('*'):
         if d.is_dir() and not d.is_symlink():d.chmod(0o755)
     (ram/'root').chmod(0o700);(ram/'root/.ssh').chmod(0o700);(ram/'tmp').chmod(0o1777)
     ramdisk=out/'ramdisk-base.cpio.gz';cpio_base(ram,ramdisk)
     # Used on the NAS to rebuild the boot image after a kernel update. The app adds the per-device parts.
-    maintenance=root/'usr/local/lib/lincstation';maintenance.mkdir(parents=True)
-    shutil.copy2(BASE/'board.dtb',maintenance/'board.dtb');shutil.copy2(REPO/'app/nas/bootimg.py',root/'usr/local/sbin/bootimg.py')
+    maintenance=root/'usr/local/lib/lincstation';maintenance.mkdir(parents=True,exist_ok=True)
+    shutil.copy2(part('board.dtb'),maintenance/'board.dtb');shutil.copy2(REPO/'app/nas/bootimg.py',root/'usr/local/sbin/bootimg.py')
     subprocess.run(['tar','--numeric-owner','--exclude=./lib/modules','--exclude=./www/*','-czf',str(maintenance/'initramfs-base.tar.gz'),'-C',str(ram),'.'],check=True)
     maintenance.chmod(0o700)
-    put('usr/local/sbin/lincstation-update-kernel',(BASE/'templates/lincstation-update-kernel').read_text(),0o755)
+    put('usr/local/sbin/lincstation-update-kernel',part('lincstation-update-kernel').read_text(),0o755)
     shutil.copy2(REPO/'app/nas/e1lib.py',root/'usr/local/sbin/e1lib.py')
     (root/'usr/sbin/policy-rc.d').unlink();chroot('apt-get','clean');put('etc/machine-id','')
     if not (root/'etc/resolv.conf').is_symlink():(root/'etc/resolv.conf').unlink();(root/'etc/resolv.conf').symlink_to('/run/systemd/resolve/stub-resolv.conf')
@@ -138,8 +145,8 @@ def build(out,version):
     dbus=root/'var/lib/dbus/machine-id'
     if dbus.exists() or dbus.is_symlink():dbus.unlink();dbus.symlink_to('/etc/machine-id')
     archive=out/'rootfs.tar.gz';subprocess.run(['tar','--numeric-owner','--acls','--xattrs','-czf',str(archive),'-C',str(root),'.'],check=True)
-    shutil.copy2(root/'boot'/('vmlinuz-'+KERNEL),out/'kernel');shutil.copy2(BASE/'board.dtb',out/'board.dtb')
-    for name in ('recovery-init','installed-init','lincstation-readme.md'):shutil.copy2(BASE/'templates'/name,out/name)
+    shutil.copy2(root/'boot'/('vmlinuz-'+KERNEL),out/'kernel');shutil.copy2(part('board.dtb'),out/'board.dtb')
+    for name in ('recovery-init','installed-init','lincstation-readme.md'):shutil.copy2(part(name),out/name)
     # Exact package versions: Debian keeps their sources at https://snapshot.debian.org.
     (out/'packages.txt').write_text(run('chroot',root,'dpkg-query','-W','-f=${source:Package} ${source:Version} ${Package} ${Version}\\n')+'\n')
     names=['kernel','board.dtb','ramdisk-base.cpio.gz','rootfs.tar.gz','recovery-init','installed-init','lincstation-readme.md','packages.txt']

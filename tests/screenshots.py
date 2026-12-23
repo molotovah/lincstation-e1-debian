@@ -7,19 +7,19 @@ import gui
 from PySide6.QtQuick import QQuickWindow # Gives the window its grabWindow function.
 out=Path(sys.argv[1]);out.mkdir(parents=True,exist_ok=True);backup=False
 class Engine:
-    find_nas=staticmethod(lambda folder:'192.168.1.50');has_backup=staticmethod(lambda folder:backup);last_copy=staticmethod(lambda folder:None);run=staticmethod(lambda *a:time.sleep(3600))
+    find_nas=staticmethod(lambda folder,tell:(tell(dict(net='192.168.1',done=180,total=254)),tell(dict(system='stock')),'192.168.1.50')[2]);has_backup=staticmethod(lambda folder:backup);last_copy=staticmethod(lambda folder:None);run=staticmethod(lambda *a:time.sleep(3600))
 qt,app,qml,problems=gui.create(Engine,'v1.0',r'C:\Users\Marie\LincStation-E1',still=True,dark=len(sys.argv)>2);w=qml.rootObjects()[0]
 def shot(name):
     end=time.time()+.9
     while time.time()<end:qt.processEvents();time.sleep(.01)
     image=w.grabWindow();assert not image.isNull();image.save(str(out/(name+'.png')))
-shot('app-1-home');app.choose('install');shot('app-2-checklist');app.connectPage();shot('app-3-connect')
-# An invented task, 21 minutes old: the clock of the tracker is moved by hand.
+shot('app-1-home');app.choose('install');shot('app-2-checklist');app.connectPage();shot('app-3-connect');app.search='looking';app.searchShare=.42;app.searchNote='Network 192.168.1.x, 107 of 254 addresses';shot('app-3-looking');app.on_found(app.searches,'');shot('app-3-none')
+# An invented task, 11 minutes old: the clock of the tracker is moved by hand.
 gui.keep_awake=lambda on:None;app.start('192.168.1.50','x');now=[0.0];app.track=gui.Tracker(lambda:now[0]);names=['Reading LincOS','Preparing Linux','Starting the recovery system','Copying LincOS to this PC','Preparing the safety net','Writing Linux to the NAS','Installing OpenMediaVault'];app.on_plan(names)
-for number,seconds in enumerate((41,95,148),1):app.on_step(number,7,names[number-1],'');now[0]+=seconds
-app.on_step(4,7,names[3],'This is the longest part: about 30 minutes. You can leave the PC, but do not switch it off.');done=0;total=62537072640
-for second in range(960):
-    now[0]+=1;done+=int(27e6+9e6*math.sin(second/70)+3e6*math.sin(second/9)+(26e6 if 300<second<420 else 0));app.on_measure('Copying',done,total)
+for number,seconds in enumerate((88,62,99),1):app.on_step(number,7,names[number-1],'');now[0]+=seconds
+app.on_step(4,7,names[3],'This is the longest part. You can leave the PC, but do not switch it off.');done=0;total=62537072640
+for second in range(390):
+    now[0]+=1;done+=int(68e6+14e6*math.sin(second/50)+5e6*math.sin(second/9)+(34e6 if 230<second<300 else 0));app.on_measure('Copying',done,total)
 app.on_progress(done/total,f'Copying: {done*100//total}%  ({done/1e9:.1f} GB of 62.5 GB)');app.refresh();shot('app-4-working')
 slot=lambda holds,used=0,**k:dict(dict(holds=holds,running=False,next=False,busy=False,used=used,size=157286400),**k)
 def nas(a,b,**k):app.on_nas(dict(dict(a=a,b=b,main='stock',mainBusy=False,size=50600000000,power='on'),**k))

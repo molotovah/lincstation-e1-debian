@@ -1,6 +1,6 @@
 #!/bin/sh
-# Compile images/e1_sdio_1v8.ko again, for the kernel version in app/nas/e1lib.py. From the repository folder:
-#   docker run --rm -v "$PWD:/repo:ro" -v "$PWD/images:/out" debian:trixie sh /repo/sources/wifi/rebuild.sh
+# Compile system/wifi/e1_sdio_1v8.ko again, for the kernel version in app/nas/e1lib.py. From the repository folder:
+#   docker run --rm -v "$PWD:/repo:ro" -v "$PWD/system/wifi:/out" debian:trixie sh /repo/system/wifi/driver/rebuild.sh
 # The Debian packages come from snapshot.debian.org, because the archive keeps only the newest kernels.
 set -eu
 V=6.12.113; K=$V+deb13; CROSS=
@@ -12,7 +12,7 @@ else
     apt-get install -y -qq --no-install-recommends gcc-14-aarch64-linux-gnu make ca-certificates python3 >/dev/null
     ln -sf aarch64-linux-gnu-gcc-14 /usr/bin/aarch64-linux-gnu-gcc; CROSS=aarch64-linux-gnu-
 fi
-mkdir /build; cd /build; cp /repo/sources/wifi/e1_sdio_1v8.c /repo/sources/wifi/Makefile .
+mkdir /build; cd /build; cp /repo/system/wifi/driver/e1_sdio_1v8.c /repo/system/wifi/driver/Makefile .
 python3 - "$V-1" "$K" "$(dpkg --print-architecture)" <<'X'
 import hashlib,json,sys,urllib.request
 version,kernel,arch=sys.argv[1:];site='https://snapshot.debian.org'

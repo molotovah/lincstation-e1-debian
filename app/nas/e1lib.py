@@ -13,7 +13,7 @@ FIRMWARES={'tested-original':STOCK,'v2.00.10-1.20261211':dict(STOCK,**{'boot_b.i
 # Parts of the stock boot image that the Linux images reuse. They come from the owner's own backup.
 STOCK_PARTS={'recovery_dtbo':'4a4e27375c097c52ae6a5d503fa11cd8be1cd4bb749c804474148bdd838ceb20','logo.bmp':'d9ba21d1c208075e1388b84b0c183d1d1e7a24d7b739abb2a47567cdd50d72b0','logo_kernel.bmp':'d9ba21d1c208075e1388b84b0c183d1d1e7a24d7b739abb2a47567cdd50d72b0'}
 DTB_SHA='1fce124bfe67804135ad04f40756754aa7b149fab9794a9dfc3f2716848da933'
-WIFI_SHA='70fbae17ec8563ccf9b87b9f94bf74283732d11e5d16854c027a04b58e7a4753' # images/e1_sdio_1v8.ko
+WIFI_SHA='70fbae17ec8563ccf9b87b9f94bf74283732d11e5d16854c027a04b58e7a4753' # system/wifi/e1_sdio_1v8.ko
 def require(ok,message):
     if not ok:raise RuntimeError(message)
 def run(*args,**kw):return subprocess.check_output(list(map(str,args)),text=True,**kw).strip()

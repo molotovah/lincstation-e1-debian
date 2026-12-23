@@ -1,0 +1,28 @@
+#!/bin/sh
+# Wake-on-LAN for the LincStation E1: a power-off becomes a network standby, see standby.c.
+# Switch it on in OpenMediaVault: Network > Interfaces > eth0 > Wake-on-LAN.
+#   lincstation-wake status     is it on, and which address wakes the NAS?
+#   lincstation-wake test       wait for a magic packet now, without switching anything off
+#   lincstation-wake poweroff   switch the NAS off completely, this time only
+#   lincstation-wake prepare    used by lincstation-wake.service during a shutdown
+set -eu
+TOOL=/usr/local/lib/lincstation/standby
+OFF=/run/lincstation-full-off
+# The setting of OpenMediaVault, also when it was changed since the last start; without OpenMediaVault, the one of the network card.
+wanted() {
+    if ls /etc/netplan/*eth0*.yaml >/dev/null 2>&1; then grep -qs 'wakeonlan: *true' /etc/netplan/*eth0*.yaml; else "$TOOL" check eth0; fi
+}
+case "${1:-status}" in
+status)
+    if wanted; then echo "Wake-on-LAN is on. Send the magic packet to $(cat /sys/class/net/eth0/address), on the cable."
+    else echo "Wake-on-LAN is off. A power-off switches the NAS off completely."; fi;;
+test) echo "Waiting for a magic packet for $(cat /sys/class/net/eth0/address). Ctrl+C stops."; exec "$TOOL" listen eth0;;
+poweroff) touch "$OFF"; exec systemctl poweroff;;
+prepare)
+    # Only for a power-off, never for a restart.
+    systemctl list-jobs --no-legend | grep -q 'poweroff\.target.*start' || exit 0
+    [ ! -e "$OFF" ] && wanted || exit 0
+    # systemd starts /run/initramfs/shutdown at the very end, if it exists.
+    mkdir -p /run/initramfs; install -m 755 "$TOOL" /run/initramfs/shutdown;;
+*) echo "usage: lincstation-wake [status|test|poweroff]" >&2; exit 2;;
+esac

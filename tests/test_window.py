@@ -1,5 +1,5 @@
 """The window, first with an invented engine, then with the real engine and the simulated NAS, used with real mouse clicks."""
-import os,sys,tempfile,time,unittest
+import os,sys,tempfile,threading,time,unittest,unittest.mock
 from pathlib import Path
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen');os.environ.setdefault('QT_QUICK_BACKEND','software')
 sys.path[:0]=[str(Path(__file__).resolve().parents[1]/'app'),str(Path(__file__).resolve().parents[1]/'app/nas')]
@@ -7,7 +7,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import gui
 answers=[]
 class Engine:
-    find_nas=staticmethod(lambda folder:'192.168.1.50');has_backup=staticmethod(lambda folder:False);last_copy=staticmethod(lambda folder:None)
+    find_nas=staticmethod(lambda folder,tell:(tell(dict(net='192.168.1',done=180,total=254)),tell(dict(system='stock')),'192.168.1.50')[2]);has_backup=staticmethod(lambda folder:False);last_copy=staticmethod(lambda folder:None)
     @staticmethod
     def run(task,folder,address,password,ui):
         if task=='backup':raise RuntimeError('No NAS')
@@ -53,6 +53,51 @@ class Alignment(unittest.TestCase):
         check('home');app.choose('install');check('before');app.connectPage();check('connect');app.start('x','');app.on_plan(['One','Two']);app.on_step(1,2,'One','Note');check('working')
         app.on_ask('erase','Title','Text',queue.Queue());check('question');app.answer(False);app.on_done(dict(text='Ready.\nDisk /dev/sda: good',copy={'User':'admin'},open=('Open','http://x/')));check('result');app.go('credits');check('credits')
         self.assertGreater(checked,12);self.assertEqual(wrong,[]);self.assertEqual(problems,[])
+class NothingCut(unittest.TestCase):
+    maxDiff=None
+    """The simulation (--demo) at high speed: on every page, in both sizes, each text is complete and inside the window."""
+    def test_pages(self):
+        import demo
+        from PySide6.QtQuick import QQuickWindow
+        gui.keep_awake=lambda on:None;wrong=set();pages=set();seen=threading.Semaphore(0)
+        class Waiting(demo.Demo):
+            def steps(self,ui,items):super().steps(ui,[(title,note,lambda act=act:(seen.acquire(),act())) for title,note,act in items]) # each step waits until it was looked at
+        with unittest.mock.patch.object(demo,'FAST',1500),tempfile.TemporaryDirectory() as t:
+            qt,app,qml,problems=gui.create(Waiting('lost'),'Simulation, no NAS is used',Path(t),still=True);window=qml.rootObjects()[0]
+            def pause(seconds):
+                end=time.time()+seconds
+                while time.time()<end:qt.processEvents();time.sleep(.002)
+            def check(name):
+                for size in ((1040,720),(940,660)):
+                    window.resize(*size);pause(.06);pages.add(name);area=window.contentItem().mapRectToScene(window.contentItem().boundingRect())
+                    for i in visible(window.contentItem()):
+                        if not i.property('text') or i.property('lineCount') is None or i.metaObject().className().startswith('Field'):continue
+                        box=i.mapRectToScene(i.boundingRect());place=i;scrolls=False
+                        if i.property('truncated') and not (os.sep in i.property('text')):wrong.add((name,size,'shortened',i.property('text')[:60]))
+                        while place:
+                            if 'Flickable' in place.metaObject().className():scrolls=True
+                            elif place.property('clip') and not scrolls and not place.mapRectToScene(place.boundingRect()).adjusted(-1,-3,1,3).contains(box):wrong.add((name,size,'cut',i.property('text')[:60]))
+                            place=place.parentItem()
+                        if not scrolls and not area.contains(box):wrong.add((name,size,'outside',i.property('text')[:60]))
+                        if i.property('contentWidth')>i.width()+1.5:wrong.add((name,size,'too wide',i.property('text')[:60]))
+                    if name.startswith('end') and size[0]==1040:
+                        for i in visible(window.contentItem()):
+                            if 'ScrollView' in i.metaObject().className() and i.property('contentHeight')>i.height()+1:wrong.add((name,size,'needs scrolling',''))
+            def until(test,name=''):
+                end=time.time()+40;last=None
+                while not test():
+                    self.assertLess(time.time(),end,name+' '+app.page+' '+app.heading);pause(.02)
+                    if name and (app.heading,bool(app.chart),app.nasMap.get('power'))!=last:
+                        new=last is None or last[0]!=app.heading;last=(app.heading,bool(app.chart),app.nasMap.get('power'));check(name+': '+app.heading)
+                        if new and app.count:seen.release()
+            check('home');app.go('credits');check('credits');app.closeCredits()
+            app.choose('backup');check('checklist');app.connectPage();until(lambda:app.search=='none');check('not found');app.searchAgain();until(lambda:app.search=='found');check('found')
+            for task,questions in (('backup',''),('install','ye'),('restore','e'),('install','yey')):
+                app.choose(task);app.start('192.168.1.50','')
+                for kind in questions:until(lambda:app.question,task);self.assertEqual(app.question[0],kind);check(task+' question');app.answer(True)
+                until(lambda:app.page=='result',task);self.assertTrue(app.ok,app.message);check('end of '+task);app.go('home')
+            app.on_failed('The NAS does not answer at 192.168.1.50. Check that it is switched on, and check the address.');check('end, stopped')
+            self.assertEqual(problems,[]);self.assertGreater(len(pages),30);self.assertEqual(sorted(wrong),[])
 @unittest.skipIf(os.name!='posix','The simulated NAS needs Linux or macOS')
 class RealEngine(unittest.TestCase):
     def test_everything_by_mouse(self):
@@ -63,7 +108,7 @@ class RealEngine(unittest.TestCase):
         from fake_nas import world
         from unittest.mock import patch
         sys.path.insert(0,str(Path(__file__).resolve().parent));gui.keep_awake=lambda on:None;pictures=os.environ.get('E1_PICTURES')
-        with tempfile.TemporaryDirectory() as t,world(Path(t)) as (nas,_,folder),patch.object(engine,'find_nas',lambda f:'192.0.2.1'),patch.object(engine,'LOCK',0):
+        with tempfile.TemporaryDirectory() as t,world(Path(t)) as (nas,_,folder),patch.object(engine,'find_nas',lambda f,tell:'192.0.2.1'),patch.object(engine,'LOCK',0):
             qt,app,qml,problems=gui.create(engine,'test',folder,still=True);window=qml.rootObjects()[0];number=0
             def pause(seconds=.05):
                 end=time.time()+seconds

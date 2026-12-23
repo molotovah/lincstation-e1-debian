@@ -22,11 +22,11 @@ class Console:
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--cli',choices=['backup','install','restore','copy'],help='run one task as text, without a window')
     p.add_argument('--to',type=Path,help='destination of copy')
-    p.add_argument('--folder',type=Path,default=Path.home()/'LincStation-E1',help='private folder for the backup and passwords');p.add_argument('--nas',help='address of the NAS');p.add_argument('--self-test',action='store_true',help=argparse.SUPPRESS)
+    p.add_argument('--folder',type=Path,default=Path.home()/'LincStation-E1',help='private folder for the backup and passwords');p.add_argument('--nas',help='address of the NAS');p.add_argument('--demo',nargs='?',const='ok',choices=['ok','stop','lost'],help='a simulation of the three tasks: no NAS is used');p.add_argument('--self-test',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args();os.umask(0o077)
     if a.self_test:
         # Run by GitHub on the finished program: every module and data file must be inside.
-        import gui,tzlocal;engine.release_info();assert tzlocal.get_localzone_name()
+        import demo,gui,tzlocal;engine.release_info();assert tzlocal.get_localzone_name()
         assert all((engine.NAS/n).is_file() for n in ('device.py','copy_emmc.py','e1lib.py','progress.py','finish_omv.py','omv_settings.py'));import report;engine.remote.new_key('test');
         problems=gui.create(engine,'test',a.folder,show=False)[3];assert not problems,problems;return
     if a.cli=='copy':
@@ -39,5 +39,10 @@ def main():
         except RuntimeError as e:raise SystemExit('\nStopped: '+str(e))
         print('\n'+result['text']);[print(k+': '+v) for k,v in result.get('copy',{}).items()];return
     import gui
+    if a.demo:
+        import tempfile
+        from demo import Demo
+        with tempfile.TemporaryDirectory(prefix='LincStation-E1-demo-') as t:code=gui.run(Demo(a.demo),'Simulation, no NAS is used',t)
+        raise SystemExit(code)
     raise SystemExit(gui.run(engine,engine.version(),a.folder))
 if __name__=='__main__':main()

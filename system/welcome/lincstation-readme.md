@@ -27,6 +27,14 @@ sudo lincstation-fan performance       # or quiet / balanced; saved for future b
 
 For your own curve, edit `/etc/default/lincstation-fan`. Set `FAN_PROFILE=custom` and the three temperatures, then run `sudo systemctl restart lincstation-fan`. The drive temperatures are in the same file (`FAN_DRIVE_MEDIUM`, `FAN_DRIVE_FULL`; `FAN_DRIVES=no` switches them off).
 
+## Wake-on-LAN
+
+When the E1 is off, its network card has no power, so a magic packet can't start it. This system can do a *network standby* instead: switch on Wake-on-LAN for `eth0` in OMV's *Network → Interfaces* page. A power-off then stops everything except a small program that waits for a magic packet on the cable, the front button or the clock alarm. The standby light stays on.
+
+- `sudo lincstation-wake status` shows if it is on, and the address for the magic packet.
+- `sudo lincstation-wake test` waits for a magic packet without switching anything off.
+- `sudo lincstation-wake poweroff` switches the NAS off completely, once.
+
 ## Wi-Fi and Bluetooth
 
 The built-in Realtek RTL8822CS works on 2.4 and 5 GHz Wi-Fi and Bluetooth.
@@ -38,7 +46,7 @@ The built-in Realtek RTL8822CS works on 2.4 and 5 GHz Wi-Fi and Bluetooth.
 - `sudo lincstation-wifi status` shows the speed of the Wi-Fi card's bus: 200000000 Hz is normal, 50000000 Hz is slow.
 - For faster Wi-Fi reading, choose the `performance` governor in OMV's *System → Power Management*. The NAS then uses a little more power.
 
-A network cable is still much faster. Pairing Bluetooth devices hasn't been tested on the E1 yet.
+A network cable is still much faster. Bluetooth sound needs extra software.
 
 ## Updates
 
@@ -63,6 +71,7 @@ The Linux kernel stays at the version tested on the E1: updates don't change it.
 | `lincstation-fan status` | Fan profile, temperatures, fan speed |
 | `sudo lincstation-fan quiet\|balanced\|performance` | Change the fan profile |
 | `sudo systemctl disable --now lincstation-leds` | Stop the disk lights (`enable --now` switches them on again) |
+| `sudo lincstation-wake status` | Wake-on-LAN: on or off |
 | `sudo lincstation-wifi status` | Wi-Fi bus speed, access point and signal |
 | `sudo smartctl -a /dev/sda` | Drive health (also `/dev/sdb`) |
 | `sudo lincstation-update-kernel --recovery` | Boot RAM recovery next time |

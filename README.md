@@ -2,7 +2,7 @@
 
 Replace LincOS with **OpenMediaVault 8** on your LincStation E1, and go **back to LincOS** when you want. Everything happens in a window: no commands to type.
 
-<img src="docs/images/app-1-home.png" width="640" alt="The assistant: Back up LincOS, Install OpenMediaVault, Go back to LincOS">
+<img src="docs/pictures/app-1-home.png" width="640" alt="The assistant: Back up LincOS, Install OpenMediaVault, Go back to LincOS">
 
 **[What works](#what-works)** · **[Download](#download)** · **[Guide](#guide)** · **[Problems](#problems)** · **[Questions](#questions)**
 
@@ -19,7 +19,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | ✅ | **Network cable** | 92 MB/s to a shared folder on a 1 Gbit/s network. The first unit also ran at 2.5 Gbit/s |
 | ✅ | **USB ports** | All three read a USB stick: 241 MB/s on the blue front port (USB 3), and 38 MB/s on the two rear ports (USB 2.0). Writing was checked on all three. A wireless keyboard with a touchpad also works |
 | ✅ | **Wi-Fi**, 2.4 and 5 GHz | 13 MB/s to the NAS and 7 MB/s from the NAS, with a Windows copy on 5 GHz and the [best settings](#questions) |
-| ✅ | **Fan control** | Follows the temperature, with three profiles: quiet, balanced and performance |
+| ✅ | **Fan control** | Follows the temperature of the processor and of the hard disks, with three profiles: quiet, balanced and performance |
 | ✅ | **Front lights** | One light for each disk, and one for the network cable |
 | ✅ | **Power button** | One short press shuts the NAS down cleanly |
 | ✅ | **Power cut** | The NAS starts again by itself when the power comes back |
@@ -38,7 +38,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 
 | | Feature | Why |
 | :-: | --- | --- |
-| ❌ | **Start from the network** (Wake-on-LAN) | The network card has no link when the NAS is off |
+| ❔ | **Start from the network** (Wake-on-LAN) | Impossible when the NAS is really off: the network card has no power. New in v1.1.0: a [network standby](#questions) takes the place of the power-off. Not tested on a real NAS yet |
 | ❌ | **Standby** | The NAS froze in our test. Up to v1.0.3, do not use the standby modes of OpenMediaVault or the sleep key of a keyboard. Newer versions block them |
 | ❌ | **Hardware decoding of H.265, VP9 and 4K H.264** | The E1 has a second decoder for them, but Linux does not support it yet, even in version 7.4 |
 | ❔ | **NVMe disks** | Not tested yet |
@@ -81,7 +81,7 @@ The assistant never writes to your hard disks. It keeps the PC awake while it wo
 
 Open the NAS web page as usual, then look in **System Upgrade**.
 
-<img src="docs/images/ssh-0-version.png" width="480" alt="LincOS version page">
+<img src="docs/pictures/ssh-0-version.png" width="480" alt="LincOS version page">
 
 The version must be **v2.00.10-1.20261211**. The assistant refuses other versions and changes nothing. Do not update LincOS until you have finished.
 
@@ -91,9 +91,9 @@ The assistant needs this password to talk to the NAS.
 
 | | Do this | Picture |
 | :-: | --- | --- |
-| **1** | Open the LincOS menu | <img src="docs/images/ssh-1-app-menu.png" width="360" alt="Opening the LincOS menu"> |
-| **2** | Click **Console** | <img src="docs/images/ssh-2-console-icon.png" width="360" alt="The Console icon in the menu"> |
-| **3** | Switch on **Service Status** | <img src="docs/images/ssh-3-console-page.png" width="220" alt="The Service Status switch"> |
+| **1** | Open the LincOS menu | <img src="docs/pictures/ssh-1-app-menu.png" width="360" alt="Opening the LincOS menu"> |
+| **2** | Click **Console** | <img src="docs/pictures/ssh-2-console-icon.png" width="360" alt="The Console icon in the menu"> |
+| **3** | Switch on **Service Status** | <img src="docs/pictures/ssh-3-console-page.png" width="220" alt="The Service Status switch"> |
 | **4** | **Write the password down now** | LincOS shows it only once. If you missed it, click **Reset** |
 
 This password gives full control of the NAS. Do not share it.
@@ -122,11 +122,11 @@ This password gives full control of the NAS. Do not share it.
 3. Wait until your NAS is found. If it is not, type the address you use in your browser, for example `192.168.1.50`.
 4. Type the Console password, then click **Start**.
 
-   <img src="docs/images/app-3-connect.png" width="560" alt="Page with the NAS address and the Console password">
+   <img src="docs/pictures/app-3-connect.png" width="560" alt="Page with the NAS address and the Console password">
 
 5. Wait. The NAS restarts twice by itself. The window shows the steps, the speed and the time left.
 
-   <img src="docs/images/app-4-working.png" width="560" alt="List of steps, progress, speed graph and times">
+   <img src="docs/pictures/app-4-working.png" width="560" alt="List of steps, progress, speed graph and times">
 
 6. Click **Copy the backup** and choose a USB disk, a network folder or a cloud folder. You can also do this later, from the first page.
 
@@ -149,7 +149,7 @@ This password gives full control of the NAS. Do not share it.
 3. Check the address, type the Console password, then click **Start**.
 4. Read the warning, type `ERASE`, then click **Erase and continue**.
 
-   <img src="docs/images/app-5-erase.png" width="420" alt="Warning with the box to type ERASE">
+   <img src="docs/pictures/app-5-erase.png" width="420" alt="Warning with the box to type ERASE">
 
 5. Wait. If there is no backup yet, the assistant makes it first. Leave the PC and the NAS on.
 
@@ -157,11 +157,11 @@ This password gives full control of the NAS. Do not share it.
 
 1. The last page shows your **user name** and **password**. They are also in `LOGIN.txt`, in the backup folder.
 
-   <img src="docs/images/app-6-finished.png" width="560" alt="Last page with the user name and password">
+   <img src="docs/pictures/app-6-finished.png" width="560" alt="Last page with the user name and password">
 
 2. Click **Open OpenMediaVault** and log in. On most networks, `http://lincstation.local` also works.
 
-   <img src="docs/images/omv-login.png" width="480" alt="OpenMediaVault login page">
+   <img src="docs/pictures/omv-login.png" width="480" alt="OpenMediaVault login page">
 
 3. Click **Copy the backup** if you do not have a second copy yet.
 
@@ -240,6 +240,24 @@ With v1.0.1 or older, Wi-Fi is about two to three times slower. Up to v1.0.3, th
 </details>
 
 <details>
+<summary><b>How do I start the NAS from the network (Wake-on-LAN)?</b></summary>
+
+In OpenMediaVault, open **Network**, then **Interfaces**, choose `eth0`, switch on **Wake-on-LAN**, and apply. This works with the network cable only.
+
+A power-off then becomes a *network standby*: all services stop, the hard disks and the fan stop, and an orange light stays on. The NAS starts again with a magic packet, or with its front button. It uses more power than when it is off.
+
+For a complete power-off, once: `sudo lincstation-wake poweroff`.
+
+</details>
+
+<details>
+<summary><b>Can I look at the assistant without a NAS?</b></summary>
+
+Yes. Start it from a terminal with `--demo`: `LincStation-E1-Assistant.exe --demo`. It shows a simulation of the three tasks, 30 times faster, and connects to nothing.
+
+</details>
+
+<details>
 <summary><b>Can I use a Mac?</b></summary>
 
 There is no ready-made program. With Python 3.13, run `pip install -r app/requirements.txt`, then `python app/main.py --cli backup`, `install` or `restore`.
@@ -259,7 +277,7 @@ GitHub builds it from the source code on this page. `SHA256SUMS.txt`, on the [re
 | --- | --- |
 | [What was tested](docs/VALIDATION.md) | Results on real devices, and what is not tested |
 | [Slow Wi-Fi](docs/WIFI.md) | The causes, the fixes and the results, also with cable and Wi-Fi together |
-| [AGENTS.md](AGENTS.md) | For developers |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | For developers: where everything is, rules, tests and releases |
 | [THIRD-PARTY.md](THIRD-PARTY.md) | Parts made by others, and their licences |
 
 ## Credits

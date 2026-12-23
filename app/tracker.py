@@ -10,6 +10,13 @@ class Tracker:
     def __init__(self,clock=time.monotonic,memory=None):
         self.memory={} if memory is None else memory;self.parts=[];self.clock=clock;self.begin=clock();self.titles=[];self.current=-1;self.starts=[];self.lengths=[];self.highest=0;self.no_transfer()
     def no_transfer(self):self.label=None;self.samples=[];self.speeds=[];self.done=self.total=0
+    def skip(self,seconds):
+        """Time spent waiting for an answer of the user is not work."""
+        self.begin+=seconds;self.samples=[(t+seconds,n) for t,n in self.samples]
+        if self.starts:self.starts[-1]+=seconds
+    def rest(self):
+        """A complete transfer is over, and something else runs now: its speed must not stay on the screen."""
+        if self.samples and self.done>=self.total:self.close_part();self.no_transfer()
     def plan(self,titles):self.titles=list(titles);self.current=-1;self.starts=[];self.lengths=[];self.highest=0
     def step(self,number,total,title):
         now=self.clock()

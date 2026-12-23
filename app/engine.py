@@ -41,16 +41,23 @@ def local_networks():
         try:s.connect(('192.0.2.1',9));found.add(s.getsockname()[0]) # Sends nothing; tells which address is used.
         except OSError:pass
     return {ip.rsplit('.',1)[0] for ip in found if re.match(r'(10|192\.168|172\.(1[6-9]|2\d|3[01]))\.',ip)}
-def scan():
-    """Addresses that answer on the LincOS web port."""
-    hosts=[f'{net}.{n}' for net in local_networks() for n in range(1,255)]
-    with concurrent.futures.ThreadPoolExecutor(64) as pool:return [h for h,ok in zip(hosts,pool.map(lambda h:remote.port_open(h,50080,1),hosts)) if ok]
-def find_nas(folder):
+def scan(tell=lambda state:None):
+    """Addresses that answer on the LincOS web port. tell hears how far the search is."""
+    nets=sorted(local_networks());hosts=[f'{net}.{n}' for net in nets for n in range(1,255)];found=[]
+    with concurrent.futures.ThreadPoolExecutor(64) as pool:
+        for done,(host,ok) in enumerate(zip(hosts,pool.map(lambda h:remote.port_open(h,50080,1),hosts)),1):
+            if ok:found.append(host)
+            tell(dict(net=host.rsplit('.',1)[0],done=done,total=len(hosts)))
+    return found
+def find_nas(folder,tell=lambda state:None):
+    """The address of the NAS, or ''. tell also hears which system runs on it."""
     try:
-        ip=json.loads((Path(folder)/'plan.json').read_text())['nas_ip']
-        if detect(ip):return ip
+        ip=json.loads((Path(folder)/'plan.json').read_text())['nas_ip'];mode=detect(ip)
+        if mode:tell(dict(system=mode));return ip
     except (OSError,ValueError,KeyError):pass
-    found=scan();return found[0] if found else ''
+    found=scan(tell)
+    if found:tell(dict(system='stock'))
+    return found[0] if found else ''
 def release_info():
     f=Path(__file__).resolve().parent/'release.json'
     require(f.is_file(),'This copy of the assistant was not built by GitHub. Download it from '+REPO+'/releases');return json.loads(f.read_text())
@@ -322,7 +329,7 @@ class Job:
                 done=0
                 while data:=f.read(1<<20):done+=len(data);report('Sending Linux to the NAS',done,manifest['rootfs']['bytes']);yield data
             self.session.run('cat > /tmp/e1-rootfs.tar.gz',feed=parts())
-        self.send_image('installed.img');self.send_image('overlay.tar.gz');self.ui.progress(None,'Writing Linux. This takes about 3 minutes.')
+        self.send_image('installed.img');self.send_image('overlay.tar.gz');self.ui.progress(None,'Writing Linux. This takes about a minute.')
         self.write('install',erase_cid=self.plan['emmc_cid'],epoch=int(time.time()));self.restart('installed','a')
     def install_omv(self):
         plan=self.plan

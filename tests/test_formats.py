@@ -1,5 +1,5 @@
 """Formats, guards and personalised images. These tests also run on Windows."""
-import gzip,hashlib,io,json,os,stat,struct,subprocess,sys,tarfile,tempfile,unittest,zlib
+import gzip,hashlib,io,json,os,re,stat,struct,subprocess,sys,tarfile,tempfile,unittest,zlib
 from pathlib import Path
 from unittest.mock import patch
 APP=Path(__file__).resolve().parents[1]/'app';sys.path[:0]=[str(APP),str(APP/'nas')]
@@ -21,20 +21,20 @@ class Formats(unittest.TestCase):
         self.assertEqual(finish_omv.watch_disks(call),1);written={m:p for m,p in calls if m.startswith(('set','apply'))}
         self.assertEqual((written['setDeviceSettings']['devicefile'],written['setScheduledTest']['devicefile'],written['setSettings']['enable'],written['applyChanges']['modules']),('/dev/disk/by-id/a','/dev/disk/by-id/a',True,['smartmontools']))
     def test_wifi_module(self):
-        images=APP.parent/'images';module=(images/'e1_sdio_1v8.ko').read_bytes();self.assertEqual(hashlib.sha256(module).hexdigest(),lib.WIFI_SHA)
+        system=APP.parent/'system';module=(system/'wifi/e1_sdio_1v8.ko').read_bytes();self.assertEqual(hashlib.sha256(module).hexdigest(),lib.WIFI_SHA)
         self.assertIn(b'vermagic='+lib.KERNEL.encode()+b' ',module)
-        units=[p.name for p in (images/'templates').iterdir() if p.name.startswith(('lincstation-wifi','lincstation-disks')) and p.suffix in ('.service','.timer')];self.assertEqual(len(units),4)
-        for script in (images/'build.py',APP.parent/'sources/wifi/install.sh'):
+        units=[p.name for p in system.glob('*/*') if p.name.startswith(('lincstation-wifi','lincstation-disks')) and p.suffix in ('.service','.timer')];self.assertEqual(len(units),4)
+        for script in (system/'build.py',system/'wifi/install.sh'):
             text=script.read_text(encoding='utf-8')
             for unit in units:self.assertIn(unit,text)
     def test_leds_service(self):
-        images=APP.parent/'images';text=(images/'build.py').read_text(encoding='utf-8')
-        for name in ('lincstation-leds','lincstation-leds.service'):self.assertIn("'"+name+"'" if '.' in name else 'templates/'+name,text)
+        system=APP.parent/'system';text=(system/'build.py').read_text(encoding='utf-8')
+        for name in ('lincstation-leds','lincstation-leds.service'):self.assertIn("'"+name+"'" if '.' in name else f"part('{name}')",text)
         for setting in ('AllowSuspend=no','AllowHibernation=no'):self.assertIn(setting,text)
-        compile((images/'templates/lincstation-leds').read_text(encoding='utf-8'),'lincstation-leds','exec')
+        compile((system/'lights/lincstation-leds').read_text(encoding='utf-8'),'lincstation-leds','exec')
     def test_cable_before_wifi(self):
         import finish_omv
-        for script in (APP.parent/'images/build.py',APP.parent/'sources/wifi/install.sh'):
+        for script in (APP.parent/'system/build.py',APP.parent/'system/wifi/install.sh'):
             text=script.read_text(encoding='utf-8')
             for name in ('lincstation-net','lincstation-net.service','lincstation-net.conf'):self.assertIn(name,text)
         smb={'extraoptions':''};self.assertTrue(finish_omv.one_connection(smb));self.assertEqual(smb['extraoptions'],'server multi channel support = no')
@@ -95,6 +95,13 @@ class Formats(unittest.TestCase):
                 with f.services_later(lambda *a:done.append(a)):
                     with open(f.FAST/'later','a') as later:later.write('nfs-other.service\ncron.service\n')
                 self.assertEqual(ran[-1],['systemctl','restart','nginx.service','cron.service']);self.assertFalse(f.FAST.exists())
+    def test_files_of_the_images(self):
+        """Every file that build.py takes by its name exists once, and every service is switched on or started by another one."""
+        system=APP.parent/'system';text=(system/'build.py').read_text(encoding='utf-8');names=set(re.findall(r"part\('([^']+)'\)",text))|set(re.findall(r"'(lincstation-[\w-]+\.(?:service|timer))'",text));self.assertGreater(len(names),20)
+        for name in names:self.assertEqual(len(list(system.glob('*/'+name))),1,name)
+        enabled=text[text.index("chroot('systemctl','enable'"):].split('\n')[0]
+        for unit in system.glob('*/*.*'):
+            if unit.suffix in ('.service','.timer') and '[Install]' in unit.read_text(encoding='utf-8'):self.assertIn("'"+(unit.name if unit.suffix=='.timer' else unit.stem)+"'",enabled)
     def test_damaged_packages(self):
         import finish_omv;self.assertEqual(finish_omv.damaged('??5?????? c /etc/a.conf\n??5??????   /usr/bin/curl\nmissing     /usr/share/doc/x\n??5??????   /var/x\n'),['/usr/bin/curl'])
     def test_tracker(self):
@@ -107,6 +114,12 @@ class Formats(unittest.TestCase):
         t.transfer('Checking the copy',0,60*10**9);self.assertEqual((t.speeds,t.average()),([],0));self.assertGreaterEqual(t.overall(),shares[-1])
         t.step(3,3,'Starting LincOS again');now[0]+=9999;self.assertAlmostEqual(t.left(),9999*.05);self.assertLess(t.overall(),1)
         self.assertEqual([tracker.clock_text(n) for n in (5,65,3725)],['0:05','1:05','1:02:05'])
+    def test_waiting_and_restarts(self):
+        now=[0.0];t=tracker.Tracker(lambda:now[0]);t.plan(['Writing Linux to the NAS','x']);t.step(1,2,'Writing Linux to the NAS');now[0]=10;t.skip(4);self.assertEqual((t.elapsed(),t.step_elapsed()),(6,6)) # 4 s in front of a question
+        for n in range(1,11):
+            now[0]+=1;t.transfer('Sending',n,10)
+            if n==5:t.rest();self.assertTrue(t.samples)
+        t.rest();self.assertEqual((t.samples,t.average(),len(t.parts)),([],0,1));now[0]+=30;t.step(2,2,'x');self.assertEqual(len(t.memory['Writing Linux to the NAS']['parts']),1)
     def test_estimates_learn(self):
         """A step with two transfers of uneven speed, then a wait. The second run is a third slower."""
         now=[0.0];memory={};errors=[]
@@ -139,10 +152,10 @@ class Formats(unittest.TestCase):
         parts=dict(kernel=b'k'*5000,ramdisk=b'r'*2048,second=b's',recovery_dtbo=b'o'*10,dtb=b'd'*3000);self.assertEqual(bootimg.unpack(bootimg.pack(*parts.values(),'console=x')),parts)
         files={'rk-kernel.dtb':b'a'*600,'logo.bmp':b'b','logo_kernel.bmp':b'c'*512};self.assertEqual(bootimg.resource_unpack(bootimg.resource_pack(files)),files)
     def test_personalised_images(self):
-        templates=APP.parent/'images/templates';logo,dtbo=b'logo'*10,b'dtbo';backup=self.dir/'backup';backup.mkdir()
+        logo,dtbo=b'logo'*10,b'dtbo';backup=self.dir/'backup';backup.mkdir()
         (backup/'boot_b.img').write_bytes(bootimg.pack(b'k',b'r',bootimg.resource_pack({'rk-kernel.dtb':b'x','logo.bmp':logo,'logo_kernel.bmp':logo}),dtbo,b'd','c'))
         base=b''.join(lib.cpio_records([('bin',stat.S_IFDIR|0o755,b'',0,0),('bin/busybox',stat.S_IFREG|0o755,b'bb',0,0)]));files={'kernel':b'K','board.dtb':b'D','ramdisk-base.cpio.gz':gzip.compress(base),'rootfs.tar.gz':b'R'}
-        for n in ('recovery-init','installed-init','lincstation-readme.md'):files[n]=(templates/n).read_bytes()
+        for n in ('recovery-init','installed-init','lincstation-readme.md'):files[n]=next((APP.parent/'system').glob('*/'+n)).read_bytes()
         import zipfile;package=self.dir/'p.zip'
         with zipfile.ZipFile(package,'w') as z:
             z.writestr('manifest.json',json.dumps({'version':'v','kernel':lib.KERNEL,'files':{n:{'sha256':hashlib.sha256(d).hexdigest(),'bytes':len(d)} for n,d in files.items()}}))

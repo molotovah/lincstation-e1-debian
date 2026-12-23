@@ -29,7 +29,7 @@ jobs:
           mkdir out
           docker run --rm --privileged -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo:ro" -v "$PWD/out:/out" debian:trixie sh -euc '
             apt-get update -qq; apt-get install -y -qq --no-install-recommends python3 >/dev/null
-            python3 /repo/images/build.py /work "$0"; cp /work/e1-images.zip /work/packages.txt /out/; chmod a+r /out/*' "$VERSION"
+            python3 /repo/system/build.py /work "$0"; cp /work/e1-images.zip /work/packages.txt /out/; chmod a+r /out/*' "$VERSION"
       - uses: actions/upload-artifact@v4
         with: {name: images, path: out/, compression-level: 0}
   app:

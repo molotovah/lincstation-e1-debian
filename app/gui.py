@@ -1,5 +1,5 @@
 """The window of the assistant, for Windows and Linux. ui/Main.qml draws it; all NAS work happens in engine.py, on a second thread."""
-import json,os,queue,shutil,subprocess,sys,threading
+import json,os,queue,shutil,subprocess,sys,threading,time
 from pathlib import Path
 from PySide6.QtCore import Property,QObject,QPointF,Qt,QTimer,QUrl,Signal,Slot
 from PySide6.QtGui import QDesktopServices,QFontDatabase,QGuiApplication,QIcon
@@ -43,11 +43,11 @@ def shown(body,kind,**starts):
 class Bridge(QObject):
     found=Signal(str);event=Signal(object)
     shown(vars(),bool,show=True,still=False,dark=False,running=False,leaving=False,hasBackup=False,needPassword=True,ok=True)
-    shown(vars(),float,share=0.0,fraction=-1.0)
+    shown(vars(),float,share=0.0,fraction=-1.0,searchShare=0.0)
     shown(vars(),int,stepCount=0)
     shown(vars(),'QVariantList',tasks=TASKS,credits=CREDITS,support=SUPPORT,points=[],steps=[],chart=[],notes=[],values=[],disks=[])
     shown(vars(),'QVariantMap',nasMap={})
-    shown(vars(),str,flow='',version='',page='home',home=HOME,licences=HOME+'/blob/main/THIRD-PARTY.md',folder='',lastCopy='',search='looking',count='',heading='',note='',detail='',warning='',spent='0:00',left='-',speed='-',chartNote='',message='',link='',question='',questionTitle='',questionText='')
+    shown(vars(),str,flow='',version='',page='home',home=HOME,licences=HOME+'/blob/main/THIRD-PARTY.md',folder='',lastCopy='',search='looking',searchNote='',foundSystem='',count='',heading='',note='',detail='',warning='',spent='0:00',left='-',speed='-',chartNote='',message='',link='',question='',questionTitle='',questionText='')
     def __init__(self,engine,version,folder):
         super().__init__();self._values={};self.engine=engine;self.version=version;self.task='';self.reply=None;self.target='';self.track=Tracker();self.place(Path(folder))
         # Signals carry the messages of the working thread to the thread of the window.
@@ -69,8 +69,12 @@ class Bridge(QObject):
         self.points=points+([] if task=='restore' else ['This PC has at least 30 GB of free space.']);self.page='before'
     @Slot()
     def connectPage(self):
-        self.needPassword=self.task!='restore';self.search='looking';self.page='connect'
-        threading.Thread(target=lambda:self.event.emit(('found',self.engine.find_nas(self.where))),daemon=True).start()
+        self.needPassword=self.task!='restore';self.page='connect';self.searchAgain()
+    searches=0
+    @Slot()
+    def searchAgain(self):
+        self.search='looking';self.searchNote=self.foundSystem='';self.searchShare=0.0;self.searches+=1;me,folder=self.searches,self.where
+        threading.Thread(target=lambda:self.event.emit(('found',me,self.engine.find_nas(folder,lambda state:self.event.emit(('looking',me,state))))),daemon=True).start()
     @Slot(str,str)
     def start(self,address,password):
         task,folder=self.task,self.where;self.work(lambda ui:self.engine.run(task,folder,address.strip(),password.strip(),ui),'Do not switch off the NAS or this PC.')
@@ -101,7 +105,7 @@ class Bridge(QObject):
         if kind=='leave':
             if self.waiting:self.pose(*self.waiting) # A question of the engine was open: show it again.
             if value:self.leaving=True;QGuiApplication.quit()
-        elif self.reply:reply,self.reply,self.waiting=self.reply,None,None;reply.put(value)
+        elif self.reply:self.track.skip(self.track.clock()-self.asked);reply,self.reply,self.waiting=self.reply,None,None;reply.put(value)
     waiting=None
     @Slot()
     def askLeave(self):
@@ -112,7 +116,7 @@ class Bridge(QObject):
     def pose(self,kind,title,text):self.questionTitle=title;self.questionText=text;self.question=kind
     # ---- the work, on its own thread
     def work(self,job,warning):
-        self.track=Tracker(memory=self.recall());self.warning=warning;self.heading='Getting ready';self.count=self.note=self.detail='';self.fraction=-1.0;self.steps=[];self.stepCount=0;self.share=0.0;self.nasMap={}
+        self.track=Tracker(getattr(self.engine,'clock',time.monotonic),memory=self.recall());self.warning=warning;self.heading='Getting ready';self.count=self.note=self.detail='';self.fraction=-1.0;self.steps=[];self.stepCount=0;self.share=0.0;self.nasMap={}
         self.running=True;self.page='working';keep_awake(True);self.refresh();self.timer.start()
         def go():
             try:self.event.emit(('done',job(self)))
@@ -137,15 +141,21 @@ class Bridge(QObject):
         answer=queue.Queue();self.event.emit(('ask',kind,title,text,answer));return answer.get()
     # ---- messages, on the thread of the window
     def handle(self,event):getattr(self,'on_'+event[0])(*event[1:])
-    def on_found(self,address):self.search='found' if address else 'none';self.found.emit(address or '')
+    def on_looking(self,number,state):
+        if number!=self.searches:return # an older search
+        if 'system' in state:self.foundSystem=state['system']
+        else:self.searchShare=state['done']/state['total'];self.searchNote=f"Network {state['net']}.x, {state['done']} of {state['total']} addresses"
+    def on_found(self,number,address):
+        if number!=self.searches:return
+        self.search='found' if address else 'none';self.searchNote=address or 'Switch the NAS on and check its network cable, or type the address you use in your browser.';self.found.emit(address or '')
     def on_plan(self,titles):self.track.plan(titles);self.refresh()
     def on_step(self,number,total,title,note):
         self.track.step(number,total,title);self.remember();self.count=f'Step {number} of {total}' if self.track.known() else '';self.heading=title;self.note=note;self.detail='';self.fraction=-1.0;self.refresh()
-    def on_progress(self,fraction,text):self.fraction=-1.0 if fraction is None else float(fraction);self.detail=text.split('  -  ')[0] # The time left has its own place.
+    def on_progress(self,fraction,text):self.track.rest() if fraction is None else None;self.fraction=-1.0 if fraction is None else float(fraction);self.detail=text.split('  -  ')[0] # The time left has its own place.
     def on_nas(self,state):self.nasMap=state
     def on_measure(self,label,done,total):
         self.flow={'Copying':'in','Writing LincOS':'out','Sending Linux to the NAS':'out','Downloading Linux':'web'}.get(label,'check');self.track.transfer(label,done,total)
-    def on_ask(self,kind,title,text,answer):self.reply=answer;self.waiting=(kind,title,text);self.pose(kind,title,text)
+    def on_ask(self,kind,title,text,answer):self.asked=self.track.clock();self.reply=answer;self.waiting=(kind,title,text);self.pose(kind,title,text)
     def end(self):self.running=False;self.timer.stop();self.refresh();keep_awake(False);self.look()
     def on_done(self,result):
         if self.track.starts:self.track.learn();self.remember()

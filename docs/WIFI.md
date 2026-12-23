@@ -23,7 +23,7 @@ Describing the 1.8 V supply in the device tree (`vqmmc-supply`) does not help: t
 
 If the module is missing, or does not match the kernel, Wi-Fi still works in the slow mode.
 
-The kernel of the NAS stays at the tested version, so the module keeps working after normal updates. For another kernel, compile it with `sources/wifi/rebuild.sh`.
+The kernel of the NAS stays at the tested version, so the module keeps working after normal updates. For another kernel, compile it with `system/wifi/driver/rebuild.sh`.
 
 **About the disks.** In one test, the volume of a Btrfs mirror was not mounted after a restart. The Wi-Fi card had been restarted while the disks were being detected. udev has a known weak point here: it can look at one disk just before the other is known. We could not prove that the Wi-Fi restart was the trigger. The Wi-Fi service now waits for the disks, and `lincstation-disks.service` repairs that state. No data was lost.
 
@@ -72,7 +72,7 @@ For a NAS installed with v1.0.3 or older. Step 2 adds the fast Wi-Fi mode and th
 
    ```sh
    curl -L https://github.com/molotovah/lincstation-e1-debian/archive/refs/heads/main.tar.gz | tar xz
-   sudo sh lincstation-e1-debian-main/sources/wifi/install.sh
+   sudo sh lincstation-e1-debian-main/system/wifi/install.sh
    sudo reboot
    ```
 

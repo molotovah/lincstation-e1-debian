@@ -26,7 +26,8 @@
 | ✅ | [Front lights](#front-lights) | 2 | Network light, and one light for each disk |
 | ✅ | [Power button, power cut](#power) | 2 | Clean shutdown, automatic restart |
 | ✅ | [Start at a set time](#wake-up-and-standby) | 2 | The clock starts the NAS |
-| ❌ | [Wake-on-LAN, standby](#wake-up-and-standby) | 2 | Network card off, and a freeze |
+| ❔ | [Wake-on-LAN with network standby](#wake-up-and-standby) | | Magic packet detection tested on a PC only |
+| ❌ | [Wake-on-LAN after a power-off, normal standby](#wake-up-and-standby) | 2 | Network card off, and a freeze |
 
 ### Not tested
 
@@ -431,7 +432,7 @@ Unit 2, 2026-12-23:
 | | Test | Result |
 | :-: | --- | --- |
 | ✅ | Start with the clock | `rtcwake -d rtc0 -m no -s 330`, then `systemctl poweroff`: the NAS started again |
-| ❌ | Wake-on-LAN, Ethernet and Wi-Fi | Magic packets did not start the NAS |
+| ❌ | Wake-on-LAN after a real power-off, Ethernet and Wi-Fi | Magic packets did not start the NAS |
 | ❌ | Standby | A simulated suspend froze the NAS, and the watchdog restarted it |
 
 > [!WARNING]
@@ -440,7 +441,8 @@ Unit 2, 2026-12-23:
 <details>
 <summary><b>Details</b></summary>
 
-- **Why Wake-on-LAN fails:** the network card has no link while the NAS is off, so it cannot receive a magic packet. With wake-up on, the port of the router went down at power-off and stayed down until the clock started the NAS again, about 220 seconds later.
+- **Network standby, new in v1.1.0:** in place of a power-off, `system/wake/standby.c` stays alone in memory and waits for the magic packet. Its detection was tested on a PC: a broadcast packet, a raw packet (type 0x0842) and a packet with other data before it were recognised; another address and an incomplete packet were not. The standby itself has not run on a real NAS yet, and its power use is not measured.
+- **Why Wake-on-LAN fails when the NAS is off:** the device tree shows that a pin of the processor switches the supply of the network card (`vcc3v3_lan`). It falls when the processor is off. Seen from outside, the network card has no link while the NAS is off, so it cannot receive a magic packet. With wake-up on, the port of the router went down at power-off and stayed down until the clock started the NAS again, about 220 seconds later.
 - **Checks:** wake-up was switched on for both cards, and packets sent before the power-off had reached the NAS.
 - **Standby test:** `pm_test` set to `devices`, s2idle.
 - **Standby blocked after v1.0.3:** Linux was set to go to standby with the sleep key of a keyboard (`HandleSuspendKey=suspend`). The new images have a file, `/etc/systemd/sleep.conf.d/50-lincstation.conf`, with `AllowSuspend=no`, `AllowHibernation=no`, `AllowHybridSleep=no` and `AllowSuspendThenHibernate=no` under `[Sleep]`. With this file on the running NAS, `CanSuspend` and `CanHibernate` answered `no`, while power-off and restart stayed possible. The answers were the same after a restart. The sleep key itself was not pressed, and the new images have not been installed yet.

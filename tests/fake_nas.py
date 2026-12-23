@@ -30,7 +30,7 @@ def small_tar(files):
     return raw.getvalue()
 def package(path,version='test'):
     files={'kernel':b'debian kernel','board.dtb':b'debian dtb','ramdisk-base.cpio.gz':gzip.compress(b'BASE'),'rootfs.tar.gz':small_tar({'usr/lib/systemd/systemd':b'x'})}
-    for n in ('recovery-init','installed-init','lincstation-readme.md'):files[n]=(APP.parent/'images/templates'/n).read_bytes()
+    for n in ('recovery-init','installed-init','lincstation-readme.md'):files[n]=next((APP.parent/'system').glob('*/'+n)).read_bytes()
     info={'version':version,'kernel':e1lib.KERNEL,'files':{n:{'sha256':digest(d),'bytes':len(d)} for n,d in files.items()}}
     with zipfile.ZipFile(path,'w') as z:
         z.writestr('manifest.json',json.dumps(info))

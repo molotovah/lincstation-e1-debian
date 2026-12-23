@@ -13,6 +13,7 @@ ApplicationWindow {
     font.family: "Inter"; font.pixelSize: 15
 
     readonly property bool dark: app.dark
+    readonly property bool low: height < 700 // a small laptop screen: leave out what is not needed
     // One accent colour, and neutral greys for everything else.
     readonly property var c: dark ? ({
         back: "#0e1113", card: "#171b1e", raised: "#1f2529", line: "#2a3136", ink: "#f1f4f5", soft: "#a3adb3", faint: "#8b969d",
@@ -22,6 +23,7 @@ ApplicationWindow {
     readonly property int quick: app.still ? 0 : 160
     readonly property int smooth: app.still ? 0 : 420
     readonly property var icons: ({
+        screen: "M4 5h16v11H4zM9 20h6M12 16v4",
         backup: "M12 3v11m0 0l-4-4m4 4l4-4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
         install: "M12 2.8l8 4.6v9.2l-8 4.6l-8-4.6V7.4zM4 7.4l8 4.6l8-4.6M12 12v9.2",
         restore: "M4 4v5h5M4.6 9A8 8 0 1 1 4 13.5",
@@ -123,9 +125,9 @@ ApplicationWindow {
             Txt { Layout.fillWidth: true; text: slot.system.name; font.pixelSize: 16; font.weight: Font.DemiBold; lineHeight: 1.15; elide: Text.ElideRight; wrapMode: Text.NoWrap }
             Txt { Layout.fillWidth: true; text: slot.system.role; font.pixelSize: 12; color: win.c.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap }
             Item { Layout.fillHeight: true }
-            // Sixteen cells: the part of the slot that is used.
-            Row { spacing: 2; visible: (slot.info.used || 0) > 0
-                Repeater { model: 16; Rectangle { required property int index; width: 5; height: 5; radius: 1; anchors.verticalCenter: parent.verticalCenter; color: index < Math.round(16 * slot.info.used / slot.info.size) ? win.c.accent : win.c.line } }
+            // Up to sixteen cells, fewer in a small window: the part of the slot that is used.
+            Row { id: gauge; spacing: 2; readonly property int cells: Math.max(5, Math.min(16, Math.floor((slot.width - 112) / 7))); visible: (slot.info.used || 0) > 0
+                Repeater { model: gauge.cells; Rectangle { required property int index; width: 5; height: 5; radius: 1; anchors.verticalCenter: parent.verticalCenter; color: index < Math.round(gauge.cells * slot.info.used / slot.info.size) ? win.c.accent : win.c.line } }
                 Item { width: 6; height: 1 }
                 Txt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 11; color: win.c.faint; lineHeight: 1; text: slot.info.used ? Math.round(slot.info.used / 1e6) + " of " + Math.round(slot.info.size / 1e6) + " MB" : "" } }
         } }
@@ -170,6 +172,7 @@ ApplicationWindow {
         Rectangle { id: wave; visible: !!app.nasMap.mainBusy; width: 120; height: parent.height; x: parent.width * .4
             gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.alpha(win.c.accent, 0) } GradientStop { position: 1; color: Qt.alpha(win.c.accent, .4) } }
             NumberAnimation on x { running: wave.visible && !app.still; loops: Animation.Infinite; from: -120; to: memory.width; duration: 1800 } }
+        Rectangle { visible: !!app.nasMap.mainBusy && app.fraction >= 0; width: parent.width * Math.max(app.fraction, 0); height: 3; anchors.bottom: parent.bottom; color: win.c.accent; Behavior on width { NumberAnimation { duration: win.smooth } } }
         RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 12
             Txt { text: "INTERNAL MEMORY"; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.6; color: app.nasMap.mainBusy ? win.c.accent : win.c.faint }
             Txt { Layout.fillWidth: true; font.pixelSize: 13; font.weight: Font.DemiBold; text: { const m = app.nasMap.main; return !m || m === "unknown" ? "Being replaced" : win.systems[m].name + (app.nasMap.mainBusy ? ", being written" : "") } }
@@ -205,10 +208,19 @@ ApplicationWindow {
                         border.color: area.containsMouse || activeFocus ? win.c.accent : win.c.line; activeFocusOnTab: true
                         Accessible.role: Accessible.Button; Accessible.name: modelData.title; Accessible.description: modelData.text
                         Keys.onReturnPressed: app.choose(modelData.key); Keys.onSpacePressed: app.choose(modelData.key)
-                        transform: Translate { y: area.containsMouse ? -4 : 0; Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } } }
+                        required property int index
+                        property real arrive: 1; opacity: arrive
+                        transform: [Translate { y: area.containsMouse ? -4 : 0; Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } } }, Translate { y: (1 - card.arrive) * 26 }]
+                        SequentialAnimation { running: app.page === "home" && !app.still; PropertyAction { target: card; property: "arrive"; value: 0 } PauseAnimation { duration: 60 + card.index * 90 }
+                            NumberAnimation { target: card; property: "arrive"; to: 1; duration: 420; easing.type: Easing.OutCubic } }
                         Behavior on border.color { ColorAnimation { duration: win.quick } }
                         ColumnLayout { anchors.fill: parent; anchors.margins: 24; spacing: 10
-                            Rectangle { width: 50; height: 50; radius: 15; color: win.c.tint; Icon { anchors.centerIn: parent; name: card.modelData.key; tone: win.c.accent; size: 25 } }
+                            Rectangle { width: 50; height: 50; radius: 15; color: win.c.tint; 
+                                Icon { id: sign; anchors.centerIn: parent; name: card.modelData.key; tone: win.c.accent; size: 25; property real swing: 0
+                                    anchors.verticalCenterOffset: card.modelData.key === "backup" ? swing * 3 : 0; scale: card.modelData.key === "install" ? 1 + swing * .14 : 1
+                                    SequentialAnimation on swing { running: area.containsMouse && card.modelData.key !== "restore" && !app.still; loops: Animation.Infinite; alwaysRunToEnd: true
+                                        NumberAnimation { to: 1; duration: 420; easing.type: Easing.InOutSine } NumberAnimation { to: 0; duration: 420; easing.type: Easing.InOutSine } }
+                                    RotationAnimation on rotation { running: area.containsMouse && card.modelData.key === "restore" && !app.still; from: 0; to: -360; duration: 900; easing.type: Easing.InOutCubic; onStopped: sign.rotation = 0 } } }
                             Txt { Layout.fillWidth: true; Layout.topMargin: 10; text: card.modelData.title; font.pixelSize: 20; font.weight: Font.DemiBold; lineHeight: 1.2 }
                             Txt { Layout.fillWidth: true; text: card.modelData.text; color: win.c.soft }
                             Item { Layout.fillHeight: true }
@@ -237,9 +249,11 @@ ApplicationWindow {
                 Title { text: "Before you start"; Layout.bottomMargin: -4 }
                 Txt { text: "Please check these points."; color: win.c.soft; Layout.bottomMargin: 8 }
                 Repeater { model: app.points
-                    Card { required property string modelData; Layout.fillWidth: true; implicitHeight: line.implicitHeight + 28
+                    Card { id: point; required property string modelData; required property int index; property real arrive: 1; Layout.fillWidth: true; implicitHeight: line.implicitHeight + 28
+                        SequentialAnimation { running: app.page === "before" && !app.still; PropertyAction { target: point; property: "arrive"; value: 0 } PauseAnimation { duration: 260 + point.index * 150 }
+                            NumberAnimation { target: point; property: "arrive"; to: 1; duration: 380; easing.type: Easing.OutBack } }
                         RowLayout { id: line; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 18 } spacing: 14
-                            Rectangle { width: 26; height: 26; radius: 13; color: win.c.tint; Icon { anchors.centerIn: parent; name: "check"; tone: win.c.accent; size: 15; weight: 2.6 } }
+                            Rectangle { width: 26; height: 26; radius: 13; color: win.c.tint; Icon { scale: point.arrive; anchors.centerIn: parent; name: "check"; tone: win.c.accent; size: 15; weight: 2.6 } }
                             Txt { text: modelData; Layout.fillWidth: true } } } }
                 Row { spacing: 12; Layout.topMargin: 14
                     Btn { text: "Everything is ready"; onClicked: app.connectPage() }
@@ -251,15 +265,12 @@ ApplicationWindow {
         Page { name: "connect"
             onHereChanged: if (here) { address.text = ""; password.text = "" }
             Connections { target: app; function onFound(ip) { if (ip && !address.text) address.text = ip } }
-            ColumnLayout { width: Math.min(parent.width, 560); spacing: 8
+            ColumnLayout { width: Math.min(parent.width - 372, 560); spacing: 8
                 Title { text: "Connect to your NAS" }
                 Txt { Layout.fillWidth: true; Layout.bottomMargin: 14; color: win.c.soft; text: app.needPassword ? "The assistant uses the Console password to talk to LincOS." : "The assistant already has the key. You can leave the password empty." }
                 Txt { text: "Address of the NAS"; font.weight: Font.Medium }
                 Field { id: address; Layout.fillWidth: true; placeholderText: "For example 192.168.1.50"; Accessible.name: "Address of the NAS" }
-                Row { spacing: 10; Layout.bottomMargin: 14
-                    Rectangle { width: 9; height: 9; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: app.search === "found" ? win.c.accent : app.search === "none" ? win.c.warn : win.c.faint
-                        SequentialAnimation on opacity { running: app.search === "looking" && !app.still; loops: Animation.Infinite; alwaysRunToEnd: true; NumberAnimation { to: .25; duration: 600 } NumberAnimation { to: 1; duration: 600 } } }
-                    Txt { color: win.c.soft; font.pixelSize: 14; text: app.search === "found" ? "Your NAS was found." : app.search === "none" ? "Not found. Type the address you use in your browser." : "Looking for your NAS..." } }
+                Item { height: 6 }
                 Txt { text: "Console password"; font.weight: Font.Medium }
                 Field { id: password; Layout.fillWidth: true; Accessible.name: "Console password"; onAccepted: begin.clicked() }
                 Txt { Layout.fillWidth: true; color: win.c.soft; font.pixelSize: 14; text: "In LincOS, open the menu at the top left, then Console, and switch on Service Status. If the password does not appear, click Reset." }
@@ -268,6 +279,37 @@ ApplicationWindow {
                     Btn { kind: "soft"; text: "Show me how"; onClicked: app.help() }
                     Btn { kind: "quiet"; glyph: "back"; text: "Back"; onClicked: app.go("before") } }
             }
+            // The search, drawn as a radar: this PC in the middle, the NAS where it answers.
+            Card { id: radar; anchors { right: parent.right; top: parent.top; topMargin: 8 } width: 340; height: 424
+                readonly property bool looking: app.search === "looking"; readonly property bool there: app.search === "found"; readonly property color tone: app.search === "none" ? win.c.warn : win.c.accent
+                Accessible.role: Accessible.StaticText; Accessible.name: told.text + ". " + app.searchNote
+                Item { id: dish; anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 26 } width: 252; height: 252
+                    Repeater { model: 3; Rectangle { required property int index; anchors.centerIn: parent; width: 252 - index * 74; height: width; radius: width / 2; color: "transparent"; border.width: 1; border.color: Qt.alpha(radar.tone, radar.looking ? .5 - index * .1 : .3); Behavior on border.color { ColorAnimation { duration: win.smooth } } } }
+                    Rectangle { anchors.centerIn: parent; width: 252; height: 1; color: win.c.line } Rectangle { anchors.centerIn: parent; width: 1; height: 252; color: win.c.line }
+                    // How much of the network is searched: the outer circle closes.
+                    Shape { anchors.fill: parent; visible: radar.looking; preferredRendererType: Shape.CurveRenderer
+                        ShapePath { strokeColor: win.c.accent; strokeWidth: 3; fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathAngleArc { centerX: 126; centerY: 126; radiusX: 124.5; radiusY: 124.5; startAngle: -90; sweepAngle: Math.max(app.searchShare * 360, .5) } } }
+                    Shape { id: beam; anchors.fill: parent; opacity: radar.looking ? 1 : 0; Behavior on opacity { NumberAnimation { duration: win.smooth } } preferredRendererType: Shape.CurveRenderer
+                        ShapePath { strokeColor: "transparent"; strokeWidth: 0
+                            fillGradient: ConicalGradient { centerX: 126; centerY: 126; angle: 0; GradientStop { position: 0; color: Qt.alpha(win.c.accent, .5) } GradientStop { position: .22; color: Qt.alpha(win.c.accent, 0) } GradientStop { position: 1; color: Qt.alpha(win.c.accent, 0) } }
+                            PathAngleArc { centerX: 126; centerY: 126; radiusX: 121; radiusY: 121; startAngle: 0; sweepAngle: 360 } }
+                        RotationAnimation on rotation { running: radar.looking && radar.visible && !app.still; loops: Animation.Infinite; from: 0; to: 360; duration: 2200 } }
+                    Repeater { model: 2 // waves that leave the PC
+                        Rectangle { id: ping; required property int index; anchors.centerIn: parent; width: 252; height: 252; radius: 126; color: "transparent"; border.width: 1.5; border.color: win.c.accent; scale: .2; opacity: 0
+                            SequentialAnimation { running: radar.looking && radar.visible && !app.still; loops: Animation.Infinite; onStopped: ping.opacity = 0; PauseAnimation { duration: ping.index * 1100 }
+                                ParallelAnimation { NumberAnimation { target: ping; property: "scale"; from: .2; to: 1; duration: 2000 } NumberAnimation { target: ping; property: "opacity"; from: .6; to: 0; duration: 2000 } } PauseAnimation { duration: (1 - ping.index) * 1100 } } } }
+                    // The line to the NAS, drawn when it answers.
+                    Rectangle { x: 126; y: 125; width: radar.there ? 88 : 0; height: 2; color: win.c.accent; transformOrigin: Item.Left; rotation: -42; Behavior on width { NumberAnimation { duration: win.smooth; easing.type: Easing.OutCubic } } }
+                    Rectangle { anchors.centerIn: parent; width: 44; height: 44; radius: 22; color: win.c.card; border.width: 2; border.color: radar.tone
+                        Icon { anchors.centerIn: parent; name: "screen"; tone: radar.tone; size: 21 } }
+                    Rectangle { x: 126 + 88 * Math.cos(42 * Math.PI / 180) - 24; y: 126 - 88 * Math.sin(42 * Math.PI / 180) - 24; width: 48; height: 48; radius: 14; color: win.c.accent; scale: radar.there ? 1 : 0
+                        Behavior on scale { SequentialAnimation { PauseAnimation { duration: radar.there ? win.smooth * .7 : 0 } NumberAnimation { duration: win.smooth; easing.type: Easing.OutBack } } }
+                        Column { anchors.centerIn: parent; spacing: 4; Repeater { model: 3; Rectangle { required property int index; width: 24; height: 5; radius: 2.5; color: win.c.onAccent; opacity: 1 - index * .25 } } } } }
+                Column { anchors { left: parent.left; right: parent.right; top: dish.bottom; margins: 22 } spacing: 4
+                    Txt { id: told; width: parent.width; horizontalAlignment: Text.AlignHCenter; font.weight: Font.DemiBold
+                        text: radar.looking ? "Looking for your NAS" : !radar.there ? "No NAS found" : app.foundSystem === "stock" ? "NAS found, it runs LincOS" : app.foundSystem === "installed" ? "NAS found, it runs OpenMediaVault" : app.foundSystem === "recovery" ? "NAS found, it runs the rescue system" : "NAS found" }
+                    Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: app.searchNote; color: win.c.soft; font.pixelSize: 13; font.features: ({ "tnum": 1 }) }
+                    Btn { anchors.horizontalCenter: parent.horizontalCenter; visible: app.search === "none"; kind: "quiet"; implicitHeight: 34; text: "Search again"; onClicked: app.searchAgain() } } }
         }
 
         // ---- progress
@@ -300,7 +342,7 @@ ApplicationWindow {
                     }
                 }
                 // The margins put the ink of the first and last line, not their boxes, level with the card on the left.
-                ColumnLayout { Layout.fillWidth: true; Layout.fillHeight: true; Layout.topMargin: -5; Layout.bottomMargin: -4; spacing: 16
+                ColumnLayout { Layout.fillWidth: true; Layout.fillHeight: true; Layout.topMargin: -5; Layout.bottomMargin: -4; spacing: win.low ? 11 : 16
                     Column { Layout.fillWidth: true; spacing: 6
                         Txt { text: app.count; color: win.c.accent; font.pixelSize: 14; font.weight: Font.DemiBold }
                         Title { width: parent.width; text: app.heading; font.pixelSize: 28 }
@@ -310,7 +352,7 @@ ApplicationWindow {
                         Txt { width: parent.width; text: app.detail; color: win.c.soft; font.pixelSize: 14; font.features: ({ "tnum": 1 }) } }
                     RowLayout { Layout.fillWidth: true; spacing: 14
                         Repeater { model: [["Time spent", app.spent], ["Time left, estimate", app.left], ["Speed now", app.speed]]
-                            Card { required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: 82
+                            Card { required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: win.low ? 62 : 82
                                 Column { anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 18 } spacing: 3
                                     Txt { text: modelData[0]; color: win.c.faint; font.pixelSize: 13 }
                                     Txt { text: modelData[1]; font.pixelSize: 20; font.weight: Font.DemiBold; font.features: ({ "tnum": 1 }); lineHeight: 1.1 } } } } }
@@ -324,7 +366,7 @@ ApplicationWindow {
                                 Hub { }
                                 Slot { letter: "B"; info: app.nasMap.b || ({}); mirrored: true } }
                             Memory { visible: board.large; Layout.fillWidth: true }
-                            Txt { visible: board.large; Layout.fillWidth: true; color: win.c.faint; font.pixelSize: 12; maximumLineCount: 2; elide: Text.ElideRight
+                            Txt { visible: board.large && !win.low; Layout.fillWidth: true; color: win.c.faint; font.pixelSize: 12; maximumLineCount: 2; elide: Text.ElideRight
                                 text: "The NAS has two start-up slots. While one is written, the other one still starts: an interruption never leaves the NAS without a system." } } }
                     Card { visible: app.chart.length > 1 || !board.known; Layout.fillWidth: true; Layout.fillHeight: true
                         Txt { id: speedTitle; anchors { left: parent.left; top: parent.top; margins: 18 } text: app.flow === "check" ? "Reading speed" : "Copy speed"; font.weight: Font.Medium; font.pixelSize: 14 }
@@ -353,7 +395,9 @@ ApplicationWindow {
                         Rectangle { id: ripple; required property int index; anchors.fill: parent; radius: 27; color: "transparent"; border.width: 2; border.color: win.c.accent; opacity: 0
                             SequentialAnimation { running: app.page === "result" && !app.still; PauseAnimation { duration: 260 + ripple.index * 240 }
                                 ParallelAnimation { NumberAnimation { target: ripple; property: "scale"; from: 1; to: 1.8; duration: 900; easing.type: Easing.OutCubic } NumberAnimation { target: ripple; property: "opacity"; from: .7; to: 0; duration: 900 } } } } }
-                    Icon { anchors.centerIn: parent; name: app.ok ? "check" : "alert"; tone: app.ok ? win.c.onAccent : win.c.danger; size: 27; weight: 2.4 } }
+                    Icon { id: verdict; anchors.centerIn: parent; name: app.ok ? "check" : "alert"; tone: app.ok ? win.c.onAccent : win.c.danger; size: 27; weight: 2.4
+                        SequentialAnimation { running: app.page === "result" && !app.ok && !app.still; PauseAnimation { duration: 450 }
+                            SequentialAnimation { loops: 3; NumberAnimation { target: verdict; property: "rotation"; to: 11; duration: 70 } NumberAnimation { target: verdict; property: "rotation"; to: -11; duration: 110 } } NumberAnimation { target: verdict; property: "rotation"; to: 0; duration: 70 } } } }
                 Column { Layout.fillWidth: true
                     Title { text: app.ok ? "Finished" : "The assistant stopped" }
                     Txt { visible: app.ok; text: "Total time: " + app.spent; color: win.c.faint; font.pixelSize: 14 } } }
