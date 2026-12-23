@@ -357,7 +357,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
                 def feed():
                     yield json.dumps(dict(plan=plan,partition=n,bytes=part['bytes'],sha256=part['sha256'],erase_cid=plan['emmc_cid'])).encode()+b'\n';sent=0
                     for frame in frames(f,part['offset'],part['bytes']):yield frame;sent=min(sent+4194304,part['bytes']);report('Writing LincOS',sent,part['bytes'])
-                output=self.session.run('python3 /tmp/device.py restore-partition',feed=feed(),hook=e1lib.HOOK)[1];require(json.loads(output)['sha256']==part['sha256'],'LincOS was not written correctly. Try again.')
+                output=self.session.run('python3 /tmp/device.py restore-partition',feed=feed(),hook=e1lib.HOOK)[1];done=json.loads(output);require(done['complete'] and done['bytes']==part['bytes'],'LincOS was not written completely. Try again.')
         self.session.put((self.backups/'boot_b.img').read_bytes(),'/tmp/e1-boot-b.img');self.write('restore-boot',restored={str(n):v['sha256'] for n,v in self.restored.items()})
     def start_lincos(self):self.restart('stock');self.original_slots()
     # ---- tasks

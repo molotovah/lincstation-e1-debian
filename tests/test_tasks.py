@@ -48,6 +48,13 @@ class Tasks(unittest.TestCase):
             run('install');f=folder/'backup/emmc-full-offline.img.gz';data=bytearray(f.read_bytes());data[len(data)//2]^=1;f.write_bytes(data);disk=nas.part(19).read_bytes()
             with self.assertRaisesRegex(RuntimeError,'Full backup changed'):run('restore')
             self.assertEqual(disk,nas.part(19).read_bytes())
+    def test_bad_flash_never_starts_lincos(self):
+        with world(self.dir) as (nas,run,folder):
+            for nas.worn in (15,19):
+                run('install');boots=nas.boots
+                with self.assertRaisesRegex(RuntimeError,'does not match the backup'):run('restore')
+                # Only the two restarts into recovery happened. Recovery still starts, and LincOS is not armed.
+                self.assertEqual((nas.mode,nas.slot,nas.boots),('recovery','a',boots+2));slots=nas.slots();self.assertNotEqual(slots,([14,0,1,0],[15,2,0,0]));nas.worn=None;run('restore');self.original(nas)
     def test_unknown_lincos_is_refused(self):
         with world(self.dir) as (nas,run,folder):
             nas.part(12).write_bytes(nas.stock[12][:-1]+b'x');before=nas.state()

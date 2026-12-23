@@ -10,6 +10,7 @@ app/engine.py       the three tasks; detects what the NAS runs and continues fro
 app/personalise.py  adds keys, addresses and the owner's stock logos to the generic Linux images
 app/remote.py       SSH (paramiko), including the LincOS Console service
 app/tracker.py      times, speeds and overall progress shown in the window
+app/report.py       writes assistant.log without private values, and prepares a GitHub problem report
 app/stockimage.py   reads partitions from a full eMMC backup
 app/nas/            programs sent to the NAS; device.py is the only one that writes partitions
 images/build.py     builds the generic Linux images (Debian 13 container, root)

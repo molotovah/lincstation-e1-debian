@@ -147,8 +147,8 @@ def restore_partition():
                 data=read(length);out.seek(offset);require(out.write(data)==length,'Short restore write')
             position+=length
         os.fsync(out.fileno())
-    digest=sha(path);require(digest==request['sha256'],'Restored partition readback mismatch')
-    print(json.dumps({'partition':n,'sha256':digest,'complete':True}))
+    # restore-boot reads the whole partition back from the flash and compares it, before it lets LincOS start.
+    print(json.dumps({'partition':n,'bytes':position,'complete':True}))
 def main():
     e1lib.HOOK=nas_hook()
     with open('/tmp/e1-partition-operation.lock','a') as lock:

@@ -69,7 +69,7 @@ class Nas:
         try:bootimg.unpack(content);complete=content in self.written
         except ValueError:complete=False
         return None if not complete else 'recovery' if b' ro panic=15' in head else 'installed'
-    written=();settings=None;refuse=False
+    written=();settings=None;refuse=False;worn=None # number of a partition that does not keep what is written
     def probe(self):
         a,b=self.slots();return dict(stock=self.mode=='stock',device='/dev/mmcblk0',emmc_cid=CID,emmc_size=len(self.image),root_size=SIZES[19],root_partuuid=ROOT,factory_mac='02:00:00:00:00:01',boot_id='boot'+str(self.boots),cmdline='androidboot.slot_suffix=_'+self.slot,slot_a=a,slot_b=b)
     # ---- commands
@@ -103,7 +103,9 @@ class Nas:
                 (device,'require_recovery',lambda p,plan,slot=None:e1lib.require(not p['stock'] and nas.mode=='recovery' and (not slot or nas.slot==slot),'Expected RAM recovery'))]:s.enter_context(patch.object(target,name,value))
             s.enter_context(patch.object(device,'open',lambda p,*a,**k:real_open(nas.local(p),*a,**k),create=True));s.enter_context(contextlib.redirect_stdout(out));s.enter_context(patch.object(sys,'stdin',io.TextIOWrapper(io.BytesIO(stdin))))
             request=json.loads(self.request)
-            if args:device.restore_partition()
+            if args:
+                device.restore_partition();n=request['partition']
+                if n==self.worn:d=bytearray(self.part(n).read_bytes());d[len(d)//2]^=1;self.part(n).write_bytes(d)
             elif request['action']=='verify':verify(request)
             elif request['action']=='identify':print(json.dumps(dict(nas.probe(),hashes={k:digest(nas.part({'boot_b.img':12,'uboot_b.img':3,'dtbo_b.img':8}[k]).read_bytes()) for k in nas.firmware})))
             else:device.operate()
