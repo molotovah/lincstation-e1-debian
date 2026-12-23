@@ -17,7 +17,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | :-: | --- | --- |
 | ✅ | **Both disk bays** | Two disks in a mirror, checked without error |
 | ✅ | **Network cable** | 92 MB/s to a shared folder on a 1 Gbit/s network. The first unit also ran at 2.5 Gbit/s |
-| ✅ | **USB ports** | All three read a USB stick: 241 MB/s on the blue front port (USB 3), and 38 MB/s on the two rear ports (USB 2.0). Writing was checked on the front port |
+| ✅ | **USB ports** | All three read a USB stick: 241 MB/s on the blue front port (USB 3), and 38 MB/s on the two rear ports (USB 2.0). Writing was checked on the front port and one rear port |
 | ✅ | **Wi-Fi**, 2.4 and 5 GHz | 13 MB/s to the NAS and 7 MB/s from the NAS, with a Windows copy on 5 GHz and the [best settings](#questions) |
 | ✅ | **Fan control** | Follows the temperature, with three profiles: quiet, balanced and performance |
 | ✅ | **Front lights** | One light for each disk, and one for the network cable |

@@ -29,7 +29,7 @@ Tried once on the second E1, on 2026-12-22, with a development version. The assi
 - Repair through Rockchip maskrom mode, if both boot slots are lost.
 - Other LincOS versions, other E1 board revisions, NVMe disks.
 - Bluetooth pairing.
-- Writing to a USB disk on the two rear ports, and USB devices other than a storage stick.
+- Writing to a USB disk on the bottom rear port, and USB devices other than a storage stick.
 - HDMI and video playback on the second E1.
 - The 2.5 Gbit/s link on the second E1: its network runs at 1 Gbit/s.
 
@@ -138,7 +138,7 @@ Tested on the second E1 on 2026-12-23, with OpenMediaVault 8.9.4-1 and one SanDi
 | Rear, bottom (USB 2.0) | 480 Mbit/s | 256 MiB | 37.7 MB/s |
 | Front, blue (USB 3) | 5 Gbit/s | 1 GiB | 241 MB/s |
 
-Writing was tested on the front port, on the NTFS partition of the stick: a 512 MiB file was written at 57 MB/s, including the final flush. The partition was then unmounted and mounted again, and the file was read back at 201 MB/s with the same SHA-256.
+Writing was tested on the front port, on the NTFS partition of the stick: a 512 MiB file was written at 57 MB/s, including the final flush. The partition was then unmounted and mounted again, and the file was read back at 201 MB/s with the same SHA-256. The same test with 256 MiB on the top rear port gave 26 MB/s when writing and 34 MB/s when reading, also with the same SHA-256.
 
 No error was seen. On the first try, the stick was not detected in the bottom rear port. It was detected after it was taken out and pushed in again.
 
