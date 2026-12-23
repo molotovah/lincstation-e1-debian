@@ -44,6 +44,8 @@ class Formats(unittest.TestCase):
         import omv_settings;make=lambda *i:'<config><system><network><interfaces>'+''.join(f'<interface><devicename>{n}</devicename><address>{a}</address></interface>' for n,a in i)+'</interfaces></network><fstab><mntent><fsname>/dev/disk/by-uuid/none</fsname></mntent></fstab></system><modules><!-- none --></modules></config>'
         text=omv_settings.merge(make(('eth0','old'),('wlan0','wifi')),make(('eth0','new')));self.assertNotIn('old',text);self.assertIn('<!-- none -->',text);self.assertLess(text.index('new'),text.index('wifi'));self.assertEqual(omv_settings.missing_disks(text),['/dev/disk/by-uuid/none'])
         with self.assertRaises(RuntimeError):omv_settings.merge('<config/>',make(('eth0','new')))
+        wake=lambda text,on:text.replace('<devicename>eth0</devicename>',f'<devicename>eth0</devicename><wol>{on}</wol>')
+        self.assertIn('<wol>1</wol><address>new',omv_settings.merge(wake(make(('eth0','old')),1),wake(make(('eth0','new')),0)))
     def test_log_is_private_and_report_fits(self):
         import json,report
         from urllib.parse import parse_qs,urlparse

@@ -93,23 +93,31 @@ In the container, `cpupower` and `smartmontools` could not start, because it has
 
 Unit 2, internal memory of 62.5 GB, Windows PC on a network cable at 1 Gbit/s. "Before" is what the assistant took up to v1.0.4.
 
-| Step | Before | 2026-12-23 | Why it is faster |
-| --- | ---: | ---: | --- |
-| Copy of LincOS to the PC, and its check | 29 min | **14 min** | The four cores of the NAS compress; reading does not wait for them |
-| Preparing and starting the recovery system | 3 min | **2 min** | |
-| Writing Linux | 4 min | **2 min** | |
-| Installing OpenMediaVault | 15 min | **13 min** | One reading of the package lists, fewer waits for the internal memory |
-| Putting the settings back | | 3 min | New |
-| **Whole installation, with the backup** | | **37 min** | |
+| Step | Before | v1.1.0-beta.4 | v1.1.0-beta.6 | Why it is faster |
+| --- | ---: | ---: | ---: | --- |
+| Copy of LincOS to the PC, and its check | 29 min | **14 min** | 22 min, see below | The four cores of the NAS compress; reading does not wait for them |
+| Preparing and starting the recovery system | 3 min | 2 min | 2 min | |
+| Writing Linux | 4 min | 2 min | 2 min | |
+| Installing OpenMediaVault | 15 min | 13 min | **9 min** | Services start once, after all packages. A start-up file that the E1 does not use is not built |
+| Putting the settings back | | 3 min | 3 min | New |
+| **Whole installation, with a new backup** | | **37 min** | **40 min** | |
+| **Return to LincOS** | | | **12.5 min** | LincOS is read back once after writing, not twice |
 
-**Changed after these measurements**, and not yet run on a real NAS:
+Both cycles were made on 2026-12-23.
 
-| Change | Reason, measured on the NAS | Result on a PC |
-| --- | --- | --- |
-| Services start once, after all packages | systemd read its files again 166 times, for 1.25 s each. One service took 90 s to stop | Packages in 95 s instead of 201 s, in a container |
-| The start-up file that the E1 does not use is not built | 40 s in the last updates alone | Included above |
-| Data that is compressed already is copied as it is | The processor was the limit: four cores at 99 %, memory busy 25 % | 1,394 MB/s instead of 81 MB/s for such data |
-| LincOS is read back once after writing, not twice | Each reading of the internal memory runs at 88 MB/s | |
+**What limits each step**, measured every 2 seconds in the second cycle:
+
+| Step | Limit |
+| --- | --- |
+| Copy: parts with data | The four cores of the NAS, which compress |
+| Copy: empty parts | The internal memory, up to 122 MB/s |
+| Check of the backup | One core of the PC. The NAS waits |
+| Return: reading back what was written | The internal memory, busy 97 %, at 173 MB/s |
+| OpenMediaVault | One core of the NAS: the installation of packages does one thing at a time |
+
+The processor of the NAS stayed at 48 °C or less.
+
+**The slow copy of beta 6.** The copy fell to 3 MB/s several times and lost about 8 minutes. The program for the connection on the NAS (`sshd`) keeps up to 16 MB waiting when the PC is late. When that was full, it used a whole core to move it again and again. Newer versions let the NAS send 4 MB in advance, not 64 MB. The same data was then read from the NAS with a pause of the PC: 2 to 3 MB/s before the correction, 12 to 22 MB/s after it.
 
 A power cut while packages are installed was tried in the container: programs were stopped and one file emptied. The next run repaired it, with no damaged file left.
 

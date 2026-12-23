@@ -35,7 +35,11 @@ def merge(saved,fresh):
     """The saved settings, with the cable connection of the new installation: the assistant must still find the NAS."""
     a,b=parse(saved),parse(fresh);old,new=a.find('./system/network/interfaces'),b.find('./system/network/interfaces')
     require(a.tag==b.tag and old is not None and new is not None,'The saved settings are not complete');cable=[i for i in new if i.findtext('devicename')=='eth0'];require(len(cable)==1,'The new installation has no cable connection')
-    for i in [i for i in old if i.findtext('devicename')=='eth0']:old.remove(i)
+    for i in [i for i in old if i.findtext('devicename')=='eth0']:
+        # Wake-on-LAN and the note of the user cannot break the connection.
+        for tag in ('wol','comment'):
+            if i.find(tag) is not None and cable[0].find(tag) is not None:cable[0].find(tag).text=i.findtext(tag)
+        old.remove(i)
     old.insert(0,cable[0]);return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+ET.tostring(a,encoding='unicode')+'\n'
 def missing_disks(config):
     names=[e.findtext('fsname') or '' for e in ET.fromstring(config).iterfind('./system/fstab/mntent')];return [n for n in names if n.startswith('/dev/') and not Path(n).exists()]
