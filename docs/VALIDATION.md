@@ -29,7 +29,6 @@ Tried once on the second E1, on 2026-12-22, with a development version. The assi
 - Repair through Rockchip maskrom mode, if both boot slots are lost.
 - Other LincOS versions, other E1 board revisions, NVMe disks.
 - Bluetooth pairing.
-- Wake-on-LAN from suspend.
 
 ## Command-line version on a second E1
 
@@ -99,8 +98,18 @@ The E1 uses a Realtek **RTL8822CS** module: Wi-Fi over SDIO (`mmc1`, ID `024c:c8
 Tested on the second E1 on 2026-12-23, from power-off:
 
 - Magic packets to the Ethernet address, then to the Wi-Fi address, did not start the NAS. Wake-up was switched on for both cards, and packets sent before the power-off had reached the NAS.
+- The reason: the network card has no link while the NAS is off. With wake-up on, the port of the router went down at power-off and stayed down until the clock started the NAS again, about 220 seconds later. The card cannot receive a magic packet in that state.
+- Suspend is not an alternative with this kernel. A simulated suspend (`pm_test` set to `devices`, s2idle) froze the NAS, and the watchdog restarted it. Do not use the standby modes of OpenMediaVault.
 - The clock did start it: `rtcwake -d rtc0 -m no -s 330`, then `systemctl poweroff`.
 - In v1.0.0, a file of this project hid the Wake-on-LAN setting of OpenMediaVault for Ethernet. This is fixed in v1.0.1. The new file order was checked on the running NAS, without a restart or a new installation.
+
+## Front lights
+
+Tested on the second E1 on 2026-12-23. In v1.0.2 and older, the network light stayed off, and both disk lights blinked together for any disk.
+
+- `lincstation-leds.service` ties the white network light to the Ethernet link, and gives each bay its own light. The light blinks while its disk works, and is off when the disk is idle.
+- Reading one disk made only one light blink, and reading the other disk only the other light. These are the states reported by Linux. Which light belongs to which bay has not been checked by eye yet.
+- The service uses less than 1% of one processor core and about 10 MB of memory. It started by itself after two restarts.
 
 ## Hardware video decoding
 

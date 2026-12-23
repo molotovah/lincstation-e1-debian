@@ -1,0 +1,69 @@
+#!/usr/bin/python3 -I
+"""Front lights of the LincStation E1: one light for each disk, and the network light."""
+import os
+import signal
+import sys
+import time
+
+LEDS = "/sys/class/leds"
+# Port of the SATA port multiplier -> light of the bay
+BAYS = {1: "white:s1", 2: "white:s2"}
+
+
+def write(led, name, value):
+    try:
+        with open(f"{LEDS}/{led}/{name}", "w") as f:
+            f.write(value)
+    except OSError as error:
+        print(f"{led}/{name}: {error}", file=sys.stderr)
+
+
+def disks():
+    """{port: path of the I/O counters} of the SATA disks."""
+    found = {}
+    for name in os.listdir("/sys/block"):
+        path = os.path.realpath(f"/sys/block/{name}")
+        if name.startswith("sd") and ".sata/" in path:
+            # .../target0:PORT:0/0:PORT:0:0/block/sda
+            port = int(path.split("/target", 1)[1].split(":")[1])
+            if port in BAYS:
+                found[port] = f"/sys/block/{name}/stat"
+    return found
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    write("white:lan", "trigger", "netdev")
+    write("white:lan", "device_name", "eth0")
+    write("white:lan", "link", "1")
+    for led in BAYS.values():
+        write(led, "trigger", "none")
+    before, lit, found, turn = {}, {}, {}, 0
+    try:
+        while True:
+            if turn % 50 == 0:
+                found = disks()
+            turn += 1
+            for port, led in BAYS.items():
+                try:
+                    with open(found[port]) as f:
+                        fields = f.read().split()
+                    # requests finished (read, write), requests in progress
+                    now, busy = (fields[0], fields[4]), fields[8] != "0"
+                except (KeyError, OSError):
+                    now, busy = None, False
+                active = busy or (now != before.get(port, now) and now is not None)
+                before[port] = now
+                # Blink during activity, off when the disk is idle
+                on = active and not lit.get(port, False)
+                if on != lit.get(port):
+                    write(led, "brightness", "1" if on else "0")
+                    lit[port] = on
+            time.sleep(0.1)
+    finally:
+        for led in BAYS.values():
+            write(led, "brightness", "0")
+
+
+if __name__ == "__main__":
+    main()

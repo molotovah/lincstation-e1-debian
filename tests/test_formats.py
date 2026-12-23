@@ -27,6 +27,10 @@ class Formats(unittest.TestCase):
         for script in (images/'build.py',APP.parent/'sources/wifi/install.sh'):
             text=script.read_text(encoding='utf-8')
             for unit in units:self.assertIn(unit,text)
+    def test_leds_service(self):
+        images=APP.parent/'images';text=(images/'build.py').read_text(encoding='utf-8')
+        for name in ('lincstation-leds','lincstation-leds.service'):self.assertIn("'"+name+"'" if '.' in name else 'templates/'+name,text)
+        compile((images/'templates/lincstation-leds').read_text(encoding='utf-8'),'lincstation-leds','exec')
     def test_tracker(self):
         now=[0.0];t=tracker.Tracker(lambda:now[0]);t.plan(['Reading LincOS','Copying LincOS to this PC','Starting LincOS again']);t.step(1,3,'Reading LincOS');now[0]=60
         t.step(2,3,'Copying LincOS to this PC');self.assertEqual(t.lengths,[60]);self.assertEqual(t.left(),32*60);shares=[]

@@ -191,7 +191,7 @@ Yes. Set up Wi-Fi in OpenMediaVault, in **Network**, then **Interfaces**. In our
 
 With v1.0.1 or older, Wi-Fi is about three times slower. You can [add the fix](docs/WIFI.md#add-the-fix-to-a-nas-that-is-already-installed) without installing again.
 
-Wake-on-LAN did not start the NAS when it was switched off, by cable or by Wi-Fi. Use the power button.
+The NAS cannot be started from the network: its network card has no link when the NAS is off. Use the power button. Do not use the standby modes of OpenMediaVault: the NAS froze in our test.
 
 </details>
 

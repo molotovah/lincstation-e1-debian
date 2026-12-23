@@ -62,6 +62,7 @@ The Linux kernel stays at the version tested on the E1: updates don't change it.
 | `lincstation-help` | Show this guide |
 | `lincstation-fan status` | Fan profile, temperatures, fan speed |
 | `sudo lincstation-fan quiet\|balanced\|performance` | Change the fan profile |
+| `sudo systemctl disable --now lincstation-leds` | Stop the disk lights (`enable --now` switches them on again) |
 | `sudo lincstation-wifi status` | Wi-Fi bus speed, access point and signal |
 | `sudo smartctl -a /dev/sda` | Drive health (also `/dev/sdb`) |
 | `sudo lincstation-update-kernel --recovery` | Boot RAM recovery next time |

@@ -57,10 +57,11 @@ def build(out,version):
     module=root/'lib/modules'/KERNEL/'updates/e1_sdio_1v8.ko';module.parent.mkdir(exist_ok=True);shutil.copy2(BASE/'e1_sdio_1v8.ko',module);module.chmod(0o644)
     chroot('depmod',KERNEL);require(run('chroot',root,'modinfo','-k',KERNEL,'-F','vermagic','e1_sdio_1v8').split()[0]==KERNEL,'The Wi-Fi module is for another kernel')
     put('usr/local/sbin/lincstation-wifi',(BASE/'templates/lincstation-wifi').read_text(),0o755)
-    for name in ('lincstation-disks.service','lincstation-wifi.service','lincstation-wifi-roam.service','lincstation-wifi-roam.timer'):put('etc/systemd/system/'+name,(BASE/'templates'/name).read_text())
+    put('usr/local/sbin/lincstation-leds',(BASE/'templates/lincstation-leds').read_text(),0o755)
+    for name in ('lincstation-disks.service','lincstation-leds.service','lincstation-wifi.service','lincstation-wifi-roam.service','lincstation-wifi-roam.timer'):put('etc/systemd/system/'+name,(BASE/'templates'/name).read_text())
     put('usr/local/bin/lincstation-help',(BASE/'templates/lincstation-help').read_text(),0o755)
     put('etc/update-motd.d/90-lincstation',(BASE/'templates/lincstation-motd').read_text(),0o755)
-    chroot('systemctl','enable','ssh','systemd-networkd','systemd-resolved','systemd-timesyncd','lincstation-boot-success','lincstation-fan','lincstation-disks','lincstation-wifi','lincstation-wifi-roam.timer')
+    chroot('systemctl','enable','ssh','systemd-networkd','systemd-resolved','systemd-timesyncd','lincstation-boot-success','lincstation-fan','lincstation-disks','lincstation-leds','lincstation-wifi','lincstation-wifi-roam.timer')
     (root/'run/sshd').mkdir(exist_ok=True)
     # Check the SSH configuration, then remove the host keys: the app gives every NAS its own.
     chroot('ssh-keygen','-A');chroot('/usr/sbin/sshd','-t')
