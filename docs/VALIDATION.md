@@ -29,7 +29,7 @@ Tried once on the second E1, on 2026-12-22, with a development version. The assi
 - Repair through Rockchip maskrom mode, if both boot slots are lost.
 - Other LincOS versions, other E1 board revisions, NVMe disks.
 - Bluetooth pairing.
-- USB ports with OpenMediaVault.
+- Writing to a USB disk, and USB devices other than a storage stick.
 - HDMI and video playback on the second E1.
 - The 2.5 Gbit/s link on the second E1: its network runs at 1 Gbit/s.
 
@@ -127,6 +127,18 @@ Run on the second E1 on 2026-12-23, with OpenMediaVault 8.9.4-1:
 | Fan | 879, 1,759 and 2,961 RPM for three requested speeds |
 | Wi-Fi and Bluetooth | Networks found on 2.4 and 5 GHz, and four Bluetooth devices found |
 | Graphics and video decoder | Recognised by Linux. Not used in this check |
+
+## USB ports
+
+Tested on the second E1 on 2026-12-23, with OpenMediaVault 8.9.4-1 and one SanDisk Extreme 64 GB stick, moved from port to port while the NAS was running. The stick was only read, directly from the device:
+
+| Port | Link | Read | Speed |
+| --- | --- | ---: | ---: |
+| Rear, top (USB 2.0) | 480 Mbit/s | 1 GiB | 37.8 MB/s |
+| Rear, bottom (USB 2.0) | 480 Mbit/s | 256 MiB | 37.7 MB/s |
+| Front, blue (USB 3) | 5 Gbit/s | 1 GiB | 241 MB/s |
+
+No read error was seen. On the first try, the stick was not detected in the bottom rear port. It was detected after it was taken out and pushed in again.
 
 ## Power button and power cut
 
