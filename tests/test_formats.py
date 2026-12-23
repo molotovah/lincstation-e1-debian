@@ -64,6 +64,7 @@ class Formats(unittest.TestCase):
         (f/report.NAME).write_text('2026-01-01 00:00:00 ==== x\n'+'2026-01-01 00:00:00 éé &&&& line\n'*3000);self.assertLessEqual(len(report.issue('https://github.com/a/b',f,'v9')[0]),report.LINK)
         self.assertEqual(report.clean('LincOS refused the Console password. Copy it again'),'LincOS refused the Console password. Copy it again');self.assertEqual(report.clean('OpenMediaVault 8.9.4-1, step 3 of 7, 62.5 GB, mmcblk0p19, 16:22:20'),'OpenMediaVault 8.9.4-1, step 3 of 7, 62.5 GB, mmcblk0p19, 16:22:20')
         (f/report.NAME).unlink();self.assertIn('/issues/new?',report.issue('https://github.com/a/b',f,'v9')[0])
+    @unittest.skipIf(os.name!='posix','The NAS runs Linux')
     def test_copy_on_all_cores(self):
         import copy_emmc,gzip,hashlib,io
         f=self.dir/'disk';data=os.urandom(5<<20)+bytes(9<<20)+b'end'*1000;f.write_bytes(data);out=io.BytesIO();seen=[]
