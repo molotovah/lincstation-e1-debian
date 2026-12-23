@@ -39,7 +39,7 @@ Checked on real LincStation E1 units, with OpenMediaVault installed.
 | | Feature | Why |
 | :-: | --- | --- |
 | ❌ | **Start from the network** (Wake-on-LAN) | The network card has no link when the NAS is off |
-| ❌ | **Standby** | The NAS froze in our test. Do not use the standby modes of OpenMediaVault |
+| ❌ | **Standby** | The NAS froze in our test. Up to v1.0.3, do not use the standby modes of OpenMediaVault or the sleep key of a keyboard. Newer versions block them |
 | ❌ | **Hardware decoding of H.265, VP9 and 4K H.264** | The E1 has a second decoder for them, but Linux does not support it yet, even in version 7.4 |
 | ❔ | **NVMe disks** | Not tested yet |
 

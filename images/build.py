@@ -53,6 +53,8 @@ def build(out,version):
     put('usr/local/sbin/lincstation-fan',(BASE/'templates/lincstation-fan').read_text(),0o755)
     put('etc/systemd/system/lincstation-fan.service',(BASE/'templates/lincstation-fan.service').read_text())
     put('etc/default/lincstation-fan',(BASE/'templates/lincstation-fan.default').read_text())
+    # Standby freezes the E1 with this kernel. This blocks the sleep key of a keyboard and the standby modes of OpenMediaVault.
+    put('etc/systemd/sleep.conf.d/50-lincstation.conf','[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowHybridSleep=no\nAllowSuspendThenHibernate=no\n')
     # The Wi-Fi fix; see docs/WIFI.md.
     module=root/'lib/modules'/KERNEL/'updates/e1_sdio_1v8.ko';module.parent.mkdir(exist_ok=True);shutil.copy2(BASE/'e1_sdio_1v8.ko',module);module.chmod(0o644)
     chroot('depmod',KERNEL);require(run('chroot',root,'modinfo','-k',KERNEL,'-F','vermagic','e1_sdio_1v8').split()[0]==KERNEL,'The Wi-Fi module is for another kernel')

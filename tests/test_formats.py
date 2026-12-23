@@ -30,6 +30,7 @@ class Formats(unittest.TestCase):
     def test_leds_service(self):
         images=APP.parent/'images';text=(images/'build.py').read_text(encoding='utf-8')
         for name in ('lincstation-leds','lincstation-leds.service'):self.assertIn("'"+name+"'" if '.' in name else 'templates/'+name,text)
+        for setting in ('AllowSuspend=no','AllowHibernation=no'):self.assertIn(setting,text)
         compile((images/'templates/lincstation-leds').read_text(encoding='utf-8'),'lincstation-leds','exec')
     def test_tracker(self):
         now=[0.0];t=tracker.Tracker(lambda:now[0]);t.plan(['Reading LincOS','Copying LincOS to this PC','Starting LincOS again']);t.step(1,3,'Reading LincOS');now[0]=60
