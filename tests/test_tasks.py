@@ -7,7 +7,10 @@ if os.name=='posix':from fake_nas import CID,Cut,world
 class Tasks(unittest.TestCase):
     home='b' # the slot that runs LincOS
     def world(self,directory):return world(directory,self.home)
-    def setUp(self):t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup);self.dir=Path(t.name)
+    def setUp(self):
+        # GitHub runs the two slots on two computers. Without E1_TASKS, everything runs.
+        if os.environ.get('E1_TASKS',self.home)!=self.home:self.skipTest('Runs in another job')
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup);self.dir=Path(t.name)
     def original(self,nas):
         self.assertEqual(nas.mode,'stock');now=nas.state();self.assertEqual({i:d for i,d in now.items() if d!=nas.stock[i]},{});self.assertEqual(nas.slots(),([15,0,1,0],[14,0,1,0]) if self.home=='a' else ([14,0,1,0],[15,0,1,0]))
     def test_backup_leaves_lincos_unchanged(self):
