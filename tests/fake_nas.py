@@ -15,10 +15,10 @@ def misc(a,b):
 LOGO,DTBO=b'logo'*100,b'dtbo'*50
 def stock_boot(seed):
     data=bootimg.pack(b'android kernel '+seed,b'android ramdisk',bootimg.resource_pack({'rk-kernel.dtb':b'old','logo.bmp':LOGO,'logo_kernel.bmp':LOGO}),DTBO,b'old','stock');return data.ljust(BOOT,b'\0')
-def disk():
+def disk(home='b'):
     parts={};table=b'';offset=1<<20;image=bytearray(offset);places={}
     for i,name in enumerate(NAMES,1):
-        size=SIZES.get(i,8192);data=misc([14,0,1,0],[15,0,1,0]) if i==6 else stock_boot(name.encode()) if i in (11,12) else hashlib.sha256(name.encode()).digest()*(size//32)
+        size=SIZES.get(i,8192);data=misc(*([15,0,1,0],[14,0,1,0])[::1 if home=='a' else -1]) if i==6 else stock_boot(name.encode()) if i in (11,12) else hashlib.sha256(name.encode()).digest()*(size//32)
         if i==19:data=data[:4<<20]+bytes(4<<20)+data[8<<20:]
         table+=uuid.UUID(int=99).bytes_le+uuid.UUID(int=i).bytes_le+struct.pack('<QQQ',offset//512,(offset+size)//512-1,0)+name.encode('utf-16-le').ljust(72,b'\0');parts[i]=data;places[i]=offset;image+=data;offset+=size
     table=table.ljust(128*128,b'\0');header=bytearray(struct.pack('<8sIIIIQQQQ16sQIII',b'EFI PART',0x10000,92,0,0,1,0,34,0,bytes(16),2,128,128,zlib.crc32(table)));header[16:20]=struct.pack('<I',zlib.crc32(header))
@@ -37,8 +37,10 @@ def package(path,version='test'):
         for n,d in files.items():z.writestr(n,d)
     return {'version':version,'sha256':digest(path.read_bytes()),'bytes':path.stat().st_size}
 class Nas:
-    def __init__(self,directory):
-        self.dir=directory;(directory/'emmc').mkdir(parents=True);self.image,self.stock,self.places=disk();self.firmware={'boot_b.img':digest(self.stock[12]),'uboot_b.img':digest(self.stock[3]),'dtbo_b.img':digest(self.stock[8])}
+    def __init__(self,directory,home='b'):
+        self.dir=directory;self.home=home;(directory/'emmc').mkdir(parents=True);self.image,self.stock,self.places=disk(home)
+        # The LincOS of each slot, with the names of slot B as in e1lib.FIRMWARES.
+        self.firmwares={s:{'boot_b.img':digest(self.stock[e1lib.BOOT[s]]),'uboot_b.img':digest(self.stock[e1lib.UBOOT[s]]),'dtbo_b.img':digest(self.stock[e1lib.DTBO[s]])} for s in 'ab'}
         for i,data in self.stock.items():self.part(i).write_bytes(data)
         self.boots=0;self.events=0;self.cut=None;self.log=[];self.images={};self.boot()
     def part(self,n):return self.dir/'emmc'/f'p{n}'
@@ -64,7 +66,8 @@ class Nas:
         if kind=='stock':slots=self.slots();slots['ab'.index(name)][1:3]=[0,1];self.set_slots(*slots)
         if kind=='installed':self.set_slots([15,0,1,0],[14,*self.slots()[1][1:]])
     def kind(self,content):
-        if content in (self.stock[11],self.stock[12]):return 'stock'
+        if content==self.stock[e1lib.BOOT[self.home]]:return 'stock'
+        if content in (self.stock[11],self.stock[12]):return None # The older LincOS: its system files were replaced by the update.
         head=content[:2048]
         try:bootimg.unpack(content);complete=content in self.written
         except ValueError:complete=False
@@ -107,7 +110,6 @@ class Nas:
                 device.restore_partition();n=request['partition']
                 if n==self.worn:d=bytearray(self.part(n).read_bytes());d[len(d)//2]^=1;self.part(n).write_bytes(d)
             elif request['action']=='verify':verify(request)
-            elif request['action']=='identify':print(json.dumps(dict(nas.probe(),hashes={k:digest(nas.part({'boot_b.img':12,'uboot_b.img':3,'dtbo_b.img':8}[k]).read_bytes()) for k in nas.firmware})))
             else:device.operate()
         return out.getvalue().encode()
     def command(self,command,stdin):
@@ -149,9 +151,9 @@ class Ui:
     def nas(self,state):self.maps.append(state)
     def ask(self,kind,title,text):self.asked.append(title);return self.answers.get(kind,True)
 @contextlib.contextmanager
-def world(directory):
+def world(directory,home='b'):
     """Everything patched: yields (nas, run) where run(task, **answers) behaves like the app."""
-    directory=Path(directory);directory.mkdir(exist_ok=True);folder=directory/'folder';folder.mkdir();real_nas=Nas(directory/'nas');info=package(folder/'e1-images-test.zip');Session.nas=real_nas
+    directory=Path(directory);directory.mkdir(exist_ok=True);folder=directory/'folder';folder.mkdir();real_nas=Nas(directory/'nas',home);info=package(folder/'e1-images-test.zip');Session.nas=real_nas
     def run(task,**answers):
         ui=Ui(**answers);job=engine.Job(folder,'192.0.2.1','secret',ui);result=getattr(job,task)();return result,ui
     with contextlib.ExitStack() as s:
@@ -162,4 +164,4 @@ def world(directory):
             def sleep(n):clock[0]+=n
         for target,name,value in [(e1lib,'BOOT_SIZE',BOOT),(device,'BOOT_SIZE',BOOT),(personalise,'STOCK_PARTS',{'recovery_dtbo':digest(DTBO),'logo.bmp':digest(LOGO),'logo_kernel.bmp':digest(LOGO)}),(engine,'detect',lambda h:real_nas.mode),(engine,'time',Time),(engine,'release_info',lambda:info),
             (remote,'Session',Session),(remote,'open_lincos',lambda host,password,run_id,public:('ssh-ed25519 KEY','192.0.2.1/24','192.0.2.254')),(engine,'FREE',0)]:s.enter_context(patch.object(target,name,value))
-        s.enter_context(patch.dict(e1lib.FIRMWARES,{'test':real_nas.firmware}));yield real_nas,run,folder
+        s.enter_context(patch.dict(e1lib.FIRMWARES,{'test-'+s:f for s,f in real_nas.firmwares.items()}));yield real_nas,run,folder

@@ -45,6 +45,14 @@ system/welcome/          texts shown on the NAS
 | Recovery from B | recovery | recovery | write Debian to `userdata`, its boot image to A, restart |
 | Debian from A | Debian | recovery | install OpenMediaVault, then put the saved settings back |
 
+System updates of LincOS change its slot. When LincOS runs from slot A, the assistant needs one step less, and ends with the same layout:
+
+| The NAS runs | Slot A | Slot B | Next action |
+| --- | --- | --- | --- |
+| LincOS | LincOS | original | copy the start-up partitions, write recovery to B, restart |
+| Recovery from B | LincOS | recovery | copy the whole eMMC, mark A unusable, write Debian to `userdata`, its boot image to A, restart |
+| Debian from A | Debian | recovery | install OpenMediaVault, then put the saved settings back |
+
 Going back runs the same way in reverse. A slot being written is first marked unusable, so an interrupted write is repeated by choosing the task again.
 
 ## Rules

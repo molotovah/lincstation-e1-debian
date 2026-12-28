@@ -33,7 +33,7 @@
 
 | Area | ❔ |
 | --- | --- |
-| **Installation** | Interrupting a task on purpose on a real NAS · the Linux program on a real NAS · a complete cycle with the [last two corrections](#how-long-it-takes) of v1.1.0 · a return to LincOS from the second copy, on another PC |
+| **Installation** | LincOS running from slot A: simulated NAS only · Interrupting a task on purpose on a real NAS · the Linux program on a real NAS · a complete cycle with the [last two corrections](#how-long-it-takes) of v1.1.0 · a return to LincOS from the second copy, on another PC |
 | **System** | Linux newer than 6.12.113 · other LincOS versions · other E1 board revisions · repair through Rockchip maskrom mode, if both boot slots are lost |
 | **Disks and USB** | NVMe disks · other USB devices than a stick and a keyboard |
 | **Network** | 2.5 Gbit/s on unit 2: its network runs at 1 Gbit/s |

@@ -1,14 +1,15 @@
 """The three tasks: back up LincOS, install OpenMediaVault, go back to LincOS.
 
 Nothing relies on remembered progress. Each run looks at what the NAS is running now and continues from there:
-  stock      LincOS, always started from boot slot B
+  stock      LincOS, started from boot slot A or B: each system update of LincOS changes the slot
   recovery   our Linux system running in memory only, from slot A or B; no disk is in use, so the eMMC can be copied or written
   installed  Debian with OpenMediaVault, started from slot A, with recovery in slot B
+With LincOS in B, recovery goes to A, then also to B, then Debian to A. With LincOS in A, recovery goes to B and stays there, then Debian to A.
 Every write to the NAS goes through nas/device.py, which checks the device, the images and the slots again."""
 import concurrent.futures,gzip,hashlib,json,os,re,secrets,shlex,shutil,socket,sys,time,urllib.request,uuid,zipfile
 from pathlib import Path
 import e1lib,remote
-from e1lib import identify_firmware,read_ab,report,require,save,sha,stock_hashes
+from e1lib import BOOT,identify_firmware,read_ab,report,require,save,sha,stock_hashes,stock_slot
 from personalise import personalise
 from report import record
 from progress import AptWatch,Reporter,disks_report
@@ -19,8 +20,8 @@ CRITICAL=['security','uboot_a','uboot_b','trust_a','trust_b','misc','dtbo_a','dt
 STATIC=[2,3,4,5,7,8,9,10] # U-Boot, trust, DTBO and vbmeta: never written by this project
 MODES={'stock':'LincOS','recovery':'the recovery system','installed':'OpenMediaVault'}
 FREE=30*10**9
-# What each write puts in which boot slot, for the picture of the NAS.
-PUTS={'stage-a':('a','recovery'),'stage-b':('b','recovery'),'recovery-a':('a','recovery'),'install':('a','installed'),'restore-boot':('b','stock'),'finish-restore':('a','stock')}
+# What each write puts in which boot slot, for the picture of the NAS. s: the slot of LincOS, o: the other one.
+PUTS={'first-recovery':('o','recovery'),'stage-b':('b','recovery'),'recovery-a':('a','recovery'),'install':('a','installed'),'restore-boot':('s','stock'),'finish-restore':('o','stock')}
 LOCK=47653 # port held while a task runs
 UNPLUG='''The NAS has not come back yet. It sometimes hangs when it restarts.
 
@@ -143,11 +144,11 @@ class Job:
         """Find out what the slot that is not running holds. The running one is known."""
         running=self.slot;other='b' if running=='a' else 'a';self.holds={running:self.mode,other:'unknown'};self.main={'stock':'stock','installed':'installed'}.get(self.mode)
         if (self.folder/'plan.json').is_file() and self.record.get('critical'):
-            found=self.hashes(11 if other=='a' else 12)[11 if other=='a' else 12];known={self.record['critical']['boot_'+other+'.img']['sha256']:'stock'}
+            found=self.hashes(BOOT[other])[BOOT[other]];known={self.record['critical']['boot_'+other+'.img']['sha256']:'stock'}
             if (self.images/'manifest.json').is_file():m=self.manifest;known.update({m[k]['padded_sha256']:k for k in ('recovery','installed') if k in m})
             self.holds[other]=known.get(found,'unknown')
         elif self.mode=='stock':self.holds[other]='stock'
-        if self.mode=='recovery' and self.holds[other]=='stock':self.main='stock'
+        if self.mode=='recovery' and self.holds[other]=='stock' and (other=='b' or self.probe['slot_a']!=[0,0,0,0]):self.main='stock'
         self.show()
     def show(self,busy='',power='on'):
         draw=getattr(self.ui,'nas',None)
@@ -176,14 +177,21 @@ class Job:
         output=self.session.run('python3 /tmp/device.py',feed=json.dumps(dict(request,action=action)).encode(),hook=e1lib.HOOK)[1]
         return json.loads(output.splitlines()[-1])
     def write(self,action,**request):
-        slot,system=PUTS.get(action,('',''))
+        slot,system=PUTS.get(action,('',''));slot={'s':self.home,'o':self.other}.get(slot,slot)
         if action=='install':self.main='installed'
         self.show('main' if action=='install' else slot);result=self.device(action,manifest=self.manifest,backup=self.record,**request)
         if slot:self.holds[slot]=system
-        self.next=None if action=='finish-restore' else slot or 'b';self.show();return result
+        self.next=None if action=='finish-restore' else slot or self.home;self.show();return result
     def hashes(self,*numbers):return {int(k):v for k,v in self.device('hash-partitions',partitions=list(numbers)).items()}
     @property
     def slot(self):return re.search(r'androidboot\.slot_suffix=_([ab])',self.probe['cmdline']).group(1)
+    @property
+    def home(self):return stock_slot(self.plan) # the slot of LincOS
+    @property
+    def other(self):return 'b' if self.home=='a' else 'a'
+    def lincos_intact(self):
+        """In the recovery system: is LincOS still complete? With LincOS in A, the installation marks A unusable before it erases LincOS."""
+        return self.slot==self.other and (self.home=='b' or self.probe['slot_a']!=[0,0,0,0]) and self.hashes(BOOT[self.home])[BOOT[self.home]]==self.record['critical']['boot_'+self.home+'.img']['sha256']
     def start(self):
         self.ui.step(1,1,'Connecting to the NAS','');mode=detect(self.host)
         require(mode,'The NAS does not answer at '+self.host+'. Check that it is switched on, and check the address.')
@@ -195,7 +203,7 @@ class Job:
         """Restart the NAS and wait until the expected system answers."""
         old,source=self.probe['boot_id'],self.mode
         command={'stock':'chroot /proc/1/root /system/bin/reboot','recovery':'/bin/busybox reboot -f','installed':'systemctl reboot'}[source]
-        self.next=slot or 'b';self.ui.progress(None,'Restarting the NAS');self.show(power='restarting')
+        self.next=slot or self.home;self.ui.progress(None,'Restarting the NAS');self.show(power='restarting')
         try:self.session.run(command,check=False)
         except (RuntimeError,OSError,EOFError,remote.paramiko.SSHException):pass # The connection ends with the restart.
         self.close();time.sleep(15);begin=time.time();deadline=begin+300;problem=None
@@ -232,16 +240,16 @@ class Job:
             if (self.folder/name).exists():(self.folder/name).rename(self.folder/(name+'-old-'+stamp))
     def prepare_stock(self):
         """Read the identity of the NAS. Refuses unknown LincOS versions."""
-        found=self.device('identify');firmware=identify_firmware(found['hashes'])
-        require('androidboot.slot_suffix=_b' in found['cmdline'] and found['slot_b'][2]==1,'LincOS did not start normally. Restart the NAS, wait 5 minutes, then try again.')
+        found=self.device('identify');slot=found['stock_slot'];firmware=identify_firmware(found['hashes'],slot)
+        require(found['slot_'+slot][2]==1,'LincOS did not start normally. Restart the NAS, wait 5 minutes, then try again.')
         if (self.folder/'plan.json').is_file():
-            if self.plan['firmware']==firmware:return
+            if self.plan['firmware']==firmware and self.home==slot:return
             self.set_aside('plan.json','backup','build') # LincOS was updated: the old backup no longer matches.
         require(self.gateway,'The NAS has no internet access through its network cable.')
         import tzlocal
         ip,prefix=self.network.split('/')
         self.private('plan.json',json.dumps(dict(nas_ip=ip,prefix=int(prefix),gateway=self.gateway,dns=self.gateway,timezone=tzlocal.get_localzone_name(),user='nas',run_id=self.run_id,emmc_cid=found['emmc_cid'],factory_mac=found['factory_mac'],root_uuid=str(uuid.uuid4()),
-            firmware=firmware,emmc_size=found['emmc_size'],root_partition_partuuid=found['root_partuuid'],root_partition_size=found['root_size'],root_partition_number=19,root_label='debian-root'),indent=2)+'\n')
+            firmware=firmware,stock_slot=slot,emmc_size=found['emmc_size'],root_partition_partuuid=found['root_partuuid'],root_partition_size=found['root_size'],root_partition_number=19,root_label='debian-root'),indent=2)+'\n')
     # ---- phases
     def copy_critical(self):
         require(shutil.disk_usage(self.folder).free>=FREE,'This PC needs at least 30 GB of free space.')
@@ -252,8 +260,8 @@ class Job:
             self.ui.progress(number/len(names),f'Part {number+1} of {len(names)}');dev='/dev/block/by-name/'+name if name in CRITICAL else '/dev/block/'+name;target=partial/(name+'.img')
             with target.open('wb') as f:self.session.run('dd if='+dev+' bs=4M status=none',out=f.write)
             digest=self.session.run('sha256sum '+dev)[1].split()[0].decode();require(sha(target)==digest,'The copy differs from the NAS: '+name);records[target.name]={'sha256':digest,'bytes':target.stat().st_size}
-        require(identify_firmware({k:v['sha256'] for k,v in records.items()})==self.plan['firmware'],'LincOS changed during the copy.')
-        require(b'rdinit=/init' not in (partial/'boot_a.img').read_bytes()[:2048],'The NAS was already changed by this assistant. Choose the folder used the first time.')
+        require(identify_firmware({k:v['sha256'] for k,v in records.items()},self.home)==self.plan['firmware'],'LincOS changed during the copy.')
+        require(b'rdinit=/init' not in (partial/('boot_'+self.other+'.img')).read_bytes()[:2048],'The NAS was already changed by this assistant. Choose the folder used the first time.')
         with (partial/'partition-table.txt').open('wb') as f:self.session.run('sfdisk --dump /dev/block/mmcblk2',out=f.write)
         save(partial/'manifest.json',dict(emmc_cid=self.plan['emmc_cid'],critical=records));partial.rename(self.backups)
     def package(self,version=None):
@@ -270,7 +278,7 @@ class Job:
         if self.images.is_dir():
             old=self.manifest;current=old.get('version')==version and 'overlay' in old and old['root_uuid']==self.plan['root_uuid']
             # Keep the images already written to the NAS by an interrupted run.
-            if 'overlay' in old and (current or self.hashes(11)[11]==old['recovery']['padded_sha256']):return
+            if 'overlay' in old and (current or self.hashes(BOOT[self.other])[BOOT[self.other]]==old['recovery']['padded_sha256']):return
         self.verify_critical();package=self.package();partial=self.folder/'build.partial';shutil.rmtree(partial,ignore_errors=True)
         hosts=personalise(package,self.plan,self.backups,partial,self.owner_key()[1],lambda text:self.ui.progress(None,text));save(partial/'hosts.json',hosts)
         self.set_aside('build');partial.rename(self.images)
@@ -279,10 +287,10 @@ class Job:
         for name,item in record['critical'].items():require(sha(self.backups/name)==item['sha256'],'Damaged backup file: '+name)
         for name,expected in stock_hashes(self.plan).items():require(record['critical'][name]['sha256']==expected,'Unexpected backup file: '+name)
     def send_image(self,name='recovery.img'):self.session.put((self.images/name).read_bytes(),'/tmp/e1-'+name)
-    def start_recovery(self):self.verify_critical();self.send_image();self.write('stage-a');self.restart('recovery','a')
+    def start_recovery(self):self.verify_critical();self.send_image();self.write('first-recovery');self.restart('recovery',self.other)
     def copy_all(self):
         """Copy the whole eMMC while no disk is in use, then read the file again and compare."""
-        plan,record=self.plan,self.record;self.verify_critical();require(self.hashes(12)[12]==record['critical']['boot_b.img']['sha256'],'LincOS is no longer complete on the NAS.')
+        plan,record=self.plan,self.record;self.verify_critical();require(self.lincos_intact(),'LincOS is no longer complete on the NAS.')
         self.session.put((NAS/'copy_emmc.py').read_bytes(),'/tmp/copy_emmc.py')
         final=self.backups/'emmc-full-offline.img.gz';partial=self.backups/'emmc-full-offline.partial'
         with partial.open('wb') as f:
@@ -294,8 +302,8 @@ class Job:
         full=dict(verified=True,file=str(final),raw=False,raw_bytes=n,raw_sha256=h.hexdigest(),compressed_sha256=sha(partial))
         with gzip.open(partial,'rb') as f:
             for n,(name,offset,size,_) in sorted(read_gpt(f).items()):
-                # The recovery system uses misc and boot A now. Everything else must still be LincOS.
-                if name in CRITICAL and name not in ('misc','boot_a'):require(region_sha(f,offset,size)==record['critical'][name+'.img']['sha256'],'The copy differs from LincOS: '+name)
+                # The recovery system uses misc and the other boot slot now. Everything else must still be LincOS.
+                if name in CRITICAL and name not in ('misc','boot_'+self.other):require(region_sha(f,offset,size)==record['critical'][name+'.img']['sha256'],'The copy differs from LincOS: '+name)
         partial.replace(final);record['offline']=full;save(self.backups/'manifest.json',record)
     def leave_recovery(self):self.write('return-stock');self.restart('stock');self.original_slots()
     def original_slots(self):
@@ -311,16 +319,17 @@ class Job:
                 except (OSError,EOFError,RuntimeError,remote.paramiko.SSHException):
                     if time.time()>deadline:raise
     def put_slots_back(self):
-        """LincOS runs again: put the original boot slot A back."""
+        """LincOS runs again: put the original image of the other boot slot back."""
         for attempt in range(20):
             self.probe=self.device('probe')
-            if self.probe['slot_b'][2]==1:break
+            if self.probe['slot_'+self.home][2]==1:break
             self.ui.progress(None,'LincOS is finishing its start');time.sleep(15)
-        self.verify_critical()
-        if self.probe['slot_a']!=[0,0,0,0] and self.hashes(11)[11]==self.record['critical']['boot_a.img']['sha256']:return
-        self.session.put((self.backups/'boot_a.img').read_bytes(),'/tmp/e1-boot-a.img')
+        self.verify_critical();other=self.other;name='boot_'+other+'.img'
+        if self.probe['slot_'+other]!=[0,0,0,0] and self.hashes(BOOT[other])[BOOT[other]]==self.record['critical'][name]['sha256']:return
+        self.session.put((self.backups/name).read_bytes(),'/tmp/e1-boot-'+other+'.img')
         with (self.backups/'misc.img').open('rb') as f:f.seek(2048);slots=read_ab(f.read(512))
         self.write('finish-restore',slots=slots)
+    def read_backup(self):self.verify_critical();verify_full(self.full())
     def second_recovery(self):self.verify_critical();verify_full(self.full());self.send_image();self.write('stage-b');self.restart('recovery','b')
     def write_linux(self):
         manifest=self.manifest;[(self.folder/n).unlink(missing_ok=True) for n in ('LOGIN.txt','omv-settings-done.json')]
@@ -403,7 +412,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
                     yield json.dumps(dict(plan=plan,partition=n,bytes=part['bytes'],sha256=part['sha256'],erase_cid=plan['emmc_cid'])).encode()+b'\n';sent=0
                     for frame in frames(f,part['offset'],part['bytes']):yield frame;sent=min(sent+4194304,part['bytes']);report('Writing LincOS',sent,part['bytes'])
                 output=self.session.run('python3 /tmp/device.py restore-partition',feed=feed(),hook=e1lib.HOOK)[1];done=json.loads(output);require(done['complete'] and done['bytes']==part['bytes'],'LincOS was not written completely. Try again.')
-        self.session.put((self.backups/'boot_b.img').read_bytes(),'/tmp/e1-boot-b.img');self.write('restore-boot',restored={str(n):v['sha256'] for n,v in self.restored.items()})
+        self.session.put((self.backups/('boot_'+self.home+'.img')).read_bytes(),'/tmp/e1-boot-'+self.home+'.img');self.write('restore-boot',restored={str(n):v['sha256'] for n,v in self.restored.items()})
     def start_lincos(self):self.restart('stock');self.original_slots()
     # ---- tasks
     COPY=('Copying LincOS to this PC','This is the longest part. You can leave the PC, but do not switch it off.')
@@ -419,7 +428,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
                 self.original_slots();self.set_aside('backup','build')
             self.phases(self.backup_phases()+[copy,back])
         else:
-            require(self.slot=='a','LincOS is no longer complete on this NAS. Choose "Go back to LincOS".')
+            require(self.slot=='a' if self.home=='b' else self.lincos_intact(),'LincOS is no longer complete on this NAS. Choose "Go back to LincOS".')
             self.phases([None if self.full() else copy,back])
         return self.saved()
     def saved(self):return dict(text='LincOS is saved on this PC and runs on your NAS as before.\n\nWe advise a second copy of the backup, on a USB disk, a network share or in the cloud.')
@@ -438,9 +447,11 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
         copy=None if self.full() else (*self.COPY,self.copy_all)
         last=[('Writing Linux to the NAS','LincOS is erased now. The backup stays on this PC.',self.write_linux),('Installing OpenMediaVault','Downloading and setting up the NAS software.',self.install_omv)]
         second=('Preparing the safety net','The recovery system stays on the NAS, in case Linux does not start.',self.second_recovery)
+        # With LincOS in A, the first recovery system is already in B, its final place.
+        if self.home=='a':second=('Checking the backup','Reading the whole backup and comparing it. Nothing is erased yet.',self.read_backup)
         if mode=='stock':todo=self.backup_phases()+[copy,second]+last
         elif mode=='installed':todo=[] if finished else last[1:]
-        elif self.slot=='a':
+        elif self.slot=='a' or (self.home=='a' and self.lincos_intact()):
             # Without a full copy, only an untouched LincOS may be copied: copy_all checks that.
             todo=[copy,second]+last
         else:require(self.full(),'No backup of LincOS in this folder. Choose the folder used the first time.');todo=last
@@ -458,12 +469,12 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
         mode=self.start();back=('Starting LincOS','The NAS restarts and gets its original settings back.',self.start_lincos)
         write=[('Checking the backup','Reading the whole backup and comparing it. Nothing is erased yet.',self.check_backup),('Writing LincOS to the NAS','OpenMediaVault is erased now. Do not switch anything off.',self.write_lincos),back]
         if mode=='stock':self.phases([('Finishing','LincOS is already running. Checking its original settings.',self.original_slots)])
-        elif mode=='recovery' and self.slot=='a' and self.hashes(12)[12]==self.record['critical']['boot_b.img']['sha256']:
+        elif mode=='recovery' and self.lincos_intact():
             self.phases([(back[0],back[1],self.leave_recovery)]) # LincOS was not erased yet, or is already written back.
         else:
             require(self.ui.ask('erase','Go back to LincOS?','The assistant puts LincOS back as it was on the day of the backup.\n\nThis erases OpenMediaVault and files kept in the internal memory of the NAS. A copy of the OpenMediaVault settings is saved on this PC first. The assistant does not write to your hard disks.'),'Nothing was erased. You cancelled.')
             keep=('Saving your settings','Copying the OpenMediaVault settings to this PC.',self.save_settings) if mode=='installed' else None
             first=('Starting the recovery system','The NAS restarts.',self.select_recovery) if mode=='installed' else None
-            second=('Preparing the safety net','The NAS restarts once more.',self.recovery_in_a) if mode=='installed' or self.slot=='b' else None
+            second=('Preparing the safety net','The NAS restarts once more.',self.recovery_in_a) if self.home=='b' and (mode=='installed' or self.slot=='b') else None
             self.phases([keep,first,second]+write)
         return dict(text='LincOS is back on your NAS, as it was on the day of the backup.',open=('Open LincOS','http://'+self.host+':50080/'))

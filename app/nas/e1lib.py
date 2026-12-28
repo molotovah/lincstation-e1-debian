@@ -4,11 +4,14 @@ from pathlib import Path
 BOOT_SIZE=157286400
 # eMMC capacity and GPT identifiers differ between units: they are recorded in plan.json, then enforced.
 EMMC_RANGE=(62*10**9,63*10**9)
-PARTITIONS={3:'uboot_b',6:'misc',8:'dtbo_b',11:'boot_a',12:'boot_b',15:'metadata',19:'userdata'}
+PARTITIONS={2:'uboot_a',3:'uboot_b',6:'misc',7:'dtbo_a',8:'dtbo_b',11:'boot_a',12:'boot_b',15:'metadata',19:'userdata'}
+# Partition numbers of the start-up parts of each slot.
+BOOT,UBOOT,DTBO={'a':11,'b':12},{'a':2,'b':3},{'a':7,'b':8}
 KERNEL='6.12.113+deb13-arm64'
 STOCK={'boot_b.img':'78e4ceaac9c714a68859f00a4aaee1c3bd18d435eb935ed22198243d46b753da','dtbo_b.img':'59b971b4300092de56164904d6a1747276eb569acfc31c09dda6569aa5c8e57d','uboot_b.img':'fa9a48ed3b4ff7032b96511c4dbc4d80b076873f1051e61eda3687124e369f56'}
 # STOCK is the boot chain the Linux images were developed on. The template boot image must match it.
-# Stock slot B must match one known firmware before anything is written.
+# The slot that runs LincOS must match one known firmware before anything is written. The names say slot B, where the first test NAS had it;
+# system updates change the slot, so the same files may be in slot A.
 FIRMWARES={'tested-original':STOCK,'v2.00.10-1.20261211':dict(STOCK,**{'boot_b.img':'b8dea0825b7cb988db600bc774c64a1c78fb3e60550fac5bf001cda839f093a3','uboot_b.img':'5256d5a597d70b28d9a334c241645ebe94868da7d8d519088080f6ad6499b459'})}
 # Parts of the stock boot image that the Linux images reuse. They come from the owner's own backup.
 STOCK_PARTS={'recovery_dtbo':'4a4e27375c097c52ae6a5d503fa11cd8be1cd4bb749c804474148bdd838ceb20','logo.bmp':'d9ba21d1c208075e1388b84b0c183d1d1e7a24d7b739abb2a47567cdd50d72b0','logo_kernel.bmp':'d9ba21d1c208075e1388b84b0c183d1d1e7a24d7b739abb2a47567cdd50d72b0'}
@@ -53,12 +56,16 @@ def sha(path):
     with open(path,'rb') as f:
         while block:=f.read(4194304):h.update(block);done+=len(block);report('Checking '+Path(path).name,done,total)
     return h.hexdigest()
-def identify_firmware(hashes):
+def in_slot(hashes,slot):return {k.replace('_b.img','_'+slot+'.img'):v for k,v in hashes.items()}
+def identify_firmware(hashes,slot):
     for name,expected in FIRMWARES.items():
-        if all(hashes.get(k)==v for k,v in expected.items()):return name
-    raise RuntimeError('Unsupported stock firmware in slot B; nothing was written')
+        if all(hashes.get(k)==v for k,v in in_slot(expected,slot).items()):return name
+    raise RuntimeError('Unsupported stock firmware in slot '+slot.upper()+'; nothing was written')
+def stock_slot(plan):
+    """The slot that runs LincOS on this NAS. Plans made before v1.1.1 do not name it: it was always B."""
+    slot=plan.get('stock_slot','b');require(slot in ('a','b'),'Unknown LincOS slot');return slot
 def stock_hashes(plan):
-    require(plan.get('firmware') in FIRMWARES,'Unknown firmware');return FIRMWARES[plan['firmware']]
+    require(plan.get('firmware') in FIRMWARES,'Unknown firmware');return in_slot(FIRMWARES[plan['firmware']],stock_slot(plan))
 def save(path,value):
     path=Path(path);tmp=path.with_suffix(path.suffix+'.tmp');tmp.write_text(json.dumps(value,indent=2)+'\n',encoding='utf-8');tmp.chmod(0o600);tmp.replace(path)
 def read_ab(sector):
