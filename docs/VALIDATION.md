@@ -33,7 +33,7 @@
 
 | Area | ❔ |
 | --- | --- |
-| **Installation** | LincOS running from slot A: simulated NAS only · Interrupting a task on purpose on a real NAS · the Linux program on a real NAS · a complete cycle with the [last two corrections](#how-long-it-takes) of v1.1.0 · a return to LincOS from the second copy, on another PC |
+| **Installation** | installation and return with LincOS running from slot A: simulated NAS only · Interrupting a task on purpose on a real NAS · the Linux program on a real NAS · a complete cycle with the [last two corrections](#how-long-it-takes) of v1.1.0 · a return to LincOS from the second copy, on another PC |
 | **System** | Linux newer than 6.12.113 · other LincOS versions · other E1 board revisions · repair through Rockchip maskrom mode, if both boot slots are lost |
 | **Disks and USB** | NVMe disks · other USB devices than a stick and a keyboard |
 | **Network** | 2.5 Gbit/s on unit 2: its network runs at 1 Gbit/s |
@@ -60,7 +60,9 @@
 | ✅ | `Go back to LincOS`, settings saved first | v1.1.0-beta.6 | Passed without a stop | 13 min |
 | ✅ | `Install OpenMediaVault`, with a new backup and the settings | v1.1.0-beta.6 | Everything came back, except the Wake-on-LAN choice, see below | 40 min |
 
-The last four ran on 2026-12-23, without a power cycle. At the end of the first return, LincOS restarted its network and the assistant lost the connection. Starting the task again finished it in 36 seconds. The assistant now connects again by itself, and the second return finished without help.
+**LincOS in slot A**, on the NAS of a user, 2026-12-29: `Back up LincOS` with v1.1.1-beta.1 passed in 19 min. LincOS started again, and the start-up partitions and slot fields were the same as before ([issue 1](https://github.com/molotovah/lincstation-e1-debian/issues/1)).
+
+On unit 2, the last four ran on 2026-12-23, without a power cycle. At the end of the first return, LincOS restarted its network and the assistant lost the connection. Starting the task again finished it in 36 seconds. The assistant now connects again by itself, and the second return finished without help.
 
 The Wake-on-LAN choice is now put back with the other settings. This correction has an automatic test, and has not been tried on a real NAS.
 
