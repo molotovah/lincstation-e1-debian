@@ -55,6 +55,18 @@ class Tasks(unittest.TestCase):
             self.original(nas);run('install');before=nas.state()
             with self.assertRaisesRegex(RuntimeError,'Nothing was erased'):run('restore',erase=False)
             self.assertEqual(before,nas.state())
+    def test_no_internet_erases_nothing(self):
+        with self.world(self.dir) as (nas,run,folder):
+            for nas.internet in (dict(dns=None,online=False),dict(dns='192.0.2.254',online=False)):
+                with self.assertRaisesRegex(RuntimeError,'no internet access. Nothing was erased'):run('install',yesno=False)
+                self.original(nas)
+            _,ui=run('install');self.assertIn('Continue without internet access?',ui.asked);self.assertEqual(nas.mode,'installed')
+    def test_dns_server_that_is_not_the_internet_box(self):
+        with self.world(self.dir) as (nas,run,folder):
+            run('backup');plan=(folder/'plan.json').read_text();nas.internet=dict(dns='192.0.2.53',online=True);nas.finish_code=3 # a plan made before this check, as in issue 1
+            with self.assertRaisesRegex(RuntimeError,'no DNS server answers'):run('install')
+            self.assertEqual(nas.finish_feed['dns'],'192.0.2.53');self.assertEqual(plan,(folder/'plan.json').read_text())
+            nas.finish_code=0;run('install');self.assertEqual(nas.mode,'installed');run('restore');self.original(nas)
     def test_restore_without_backup_touches_nothing(self):
         with self.world(self.dir) as (nas,run,folder):
             with self.assertRaisesRegex(RuntimeError,'No complete LincOS backup'):run('restore')

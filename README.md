@@ -231,6 +231,7 @@ In most cases: open the assistant and choose **the same task** again. It continu
 | --- | --- |
 | It stopped, you closed it, or the power went out | Switch everything on, open it and choose **the same task** again. The NAS may not start until the task is finished |
 | "Unsupported stock firmware" | Your LincOS version is not known yet, and nothing was changed. [Tell us your version](https://github.com/molotovah/lincstation-e1-debian/issues) |
+| "The NAS has no internet access" | Your network blocks the NAS, or no DNS server answers it. Look in your internet box, ad blocker (Pi-hole, AdGuard Home) or firewall, then choose the same task again |
 | "This PC has no space left" | Delete some files on the PC, then choose the same task again |
 | It stops again at the same place | Click **Report a problem**: it prepares a report without private values, and you send it yourself. Or [open an issue](https://github.com/molotovah/lincstation-e1-debian/issues) and copy the message. **Never send your backup folder** |
 

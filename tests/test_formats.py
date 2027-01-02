@@ -3,6 +3,7 @@ import gzip,hashlib,io,json,os,re,stat,struct,subprocess,sys,tarfile,tempfile,un
 from pathlib import Path
 from unittest.mock import patch
 APP=Path(__file__).resolve().parents[1]/'app';sys.path[:0]=[str(APP),str(APP/'nas')]
+from unittest import mock
 import bootimg,e1lib as lib,personalise,progress,remote,tracker
 def cpio_entries(data):
     i=0;entries={}
@@ -20,6 +21,35 @@ class Formats(unittest.TestCase):
         def call(service,method,params):calls.append((method,params));return state.get(method)
         self.assertEqual(finish_omv.watch_disks(call),1);written={m:p for m,p in calls if m.startswith(('set','apply'))}
         self.assertEqual((written['setDeviceSettings']['devicefile'],written['setScheduledTest']['devicefile'],written['setSettings']['enable'],written['applyChanges']['modules']),('/dev/disk/by-id/a','/dev/disk/by-id/a',True,['smartmontools']))
+    def test_dns_servers(self):
+        import netcheck as n,socket,struct,threading
+        text='NetworkAgentInfo{ lp{{InterfaceName: wlan0 DnsAddresses: [ /192.0.2.9 ] Routes: [ ]}} }\nlp{{InterfaceName: eth0 LinkAddresses: [ 192.0.2.5/24 ] DnsAddresses: [ /fe80::1%eth0,/192.0.2.53,/127.0.0.1,/192.0.2.54 ] Domains: lan}}'
+        self.assertEqual(n.lincos_servers(text),['192.0.2.53','192.0.2.54']);self.assertEqual(n.lincos_servers('nothing'),[])
+        def answer(q,*records,code=0):return q[:2]+struct.pack('>5H',0x8180|code,1,len(records),0,0)+q[12:]+b''.join(b'\xc0\x0c'+struct.pack('>2HIH',kind,1,60,len(d))+d for kind,d in records)
+        q=n.question('a.example',7);good=answer(q,(5,b'\x01b\xc0\x0e'),(1,bytes([192,0,2,80])));self.assertEqual(n.addresses(good,7),['192.0.2.80'])
+        for bad in (answer(q,code=3),answer(q,(1,bytes(4))),good[:-2],b'',q):self.assertEqual(n.addresses(bad,7),[])
+        self.assertEqual(n.addresses(good,8),[])
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s: # a real exchange
+            s.bind(('127.0.0.1',0));s.settimeout(5)
+            def serve():q,who=s.recvfrom(512);s.sendto(answer(q,(1,bytes([192,0,2,81]))),who)
+            t=threading.Thread(target=serve);t.start()
+            with mock.patch.object(n,'on_cable'):self.assertEqual(n.lookup('127.0.0.1','a.example',s.getsockname()[1]),['192.0.2.81'])
+            t.join()
+        known={'box':[],'adblock':['192.0.2.80'],'half':['192.0.2.80']};asked=[]
+        def lookup(server,name):asked.append(server);return [] if server=='half' and name==n.HOSTS[1] else known[server]
+        with mock.patch.object(n,'lookup',lookup),mock.patch.object(n,'reach',lambda a:True):
+            self.assertEqual(n.find([None,'box','half','box','adblock']),dict(dns='adblock',online=True));self.assertEqual(asked.count('box'),1);self.assertEqual(n.find(['box']),dict(dns=None,online=False))
+            with mock.patch.object(n,'reach',lambda a:False):self.assertEqual(n.find(['box','adblock']),dict(dns='adblock',online=False))
+    def test_name_server_is_written(self):
+        import finish_omv as f
+        with tempfile.TemporaryDirectory() as d:
+            a,b=Path(d)/'a',Path(d)/'b';a.write_text('[Network]\nGateway=192.0.2.1\nDNS=192.0.2.1\n');b.write_text('iface eth0\n    gateway 192.0.2.1\n    dns-nameservers 192.0.2.1\n')
+            files=tuple((p,*rest) for p,(_,*rest) in zip((a,b),f.NETWORK));plan=dict(dns='192.0.2.1',gateway='192.0.2.1')
+            with mock.patch.object(f,'NETWORK',files),mock.patch('builtins.print'):
+                with mock.patch.object(f.netcheck,'find',return_value=dict(dns=None,online=False)):self.assertIsNone(f.name_server(plan))
+                self.assertIn('DNS=192.0.2.1\n',a.read_text())
+                with mock.patch.object(f.netcheck,'find',return_value=dict(dns='192.0.2.53',online=True)) as find:self.assertEqual(f.name_server(plan,'192.0.2.53'),'192.0.2.53');self.assertEqual(find.call_args[0][0][0],'192.0.2.53')
+            self.assertEqual(a.read_text(),'[Network]\nGateway=192.0.2.1\nDNS=192.0.2.53\n');self.assertEqual(b.read_text(),'iface eth0\n    gateway 192.0.2.1\n    dns-nameservers 192.0.2.53\n')
     def test_wifi_module(self):
         system=APP.parent/'system';module=(system/'wifi/e1_sdio_1v8.ko').read_bytes();self.assertEqual(hashlib.sha256(module).hexdigest(),lib.WIFI_SHA)
         self.assertIn(b'vermagic='+lib.KERNEL.encode()+b' ',module)

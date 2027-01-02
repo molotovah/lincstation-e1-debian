@@ -21,6 +21,7 @@ app/tracker.py           times, speeds and overall progress shown in the window
 app/report.py            writes assistant.log without private values, and prepares a GitHub problem report
 app/stockimage.py        reads partitions from a full eMMC backup
 app/nas/                 programs sent to the NAS; of these, only device.py writes partitions
+app/nas/netcheck.py      finds a DNS server that answers, before LincOS is erased and again before the packages
 
 system/build.py          builds the generic Linux images (Debian 13 container, root)
 system/boot/             start of the two Linux systems, and kernel updates, which write slot A and its start-up flags

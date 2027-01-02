@@ -250,6 +250,16 @@ class Job:
         ip,prefix=self.network.split('/')
         self.private('plan.json',json.dumps(dict(nas_ip=ip,prefix=int(prefix),gateway=self.gateway,dns=self.gateway,timezone=tzlocal.get_localzone_name(),user='nas',run_id=self.run_id,emmc_cid=found['emmc_cid'],factory_mac=found['factory_mac'],root_uuid=str(uuid.uuid4()),
             firmware=firmware,stock_slot=slot,emmc_size=found['emmc_size'],root_partition_partuuid=found['root_partuuid'],root_partition_size=found['root_size'],root_partition_number=19,root_label='debian-root'),indent=2)+'\n')
+    def check_internet(self):
+        """Before anything is erased: the new system downloads OpenMediaVault by itself, so the NAS needs a DNS server that answers."""
+        plan=self.plan;self.ui.progress(None,'Checking the internet access of the NAS');self.session.put((NAS/'netcheck.py').read_bytes(),'/tmp/netcheck.py')
+        code,out,_=self.session.run('python3 /tmp/netcheck.py',feed=json.dumps(dict(servers=[plan['dns'],plan['gateway']])).encode(),check=False)
+        found=json.loads(out.splitlines()[-1]) if code==0 else dict(dns=None,online=False);log=getattr(self.ui,'log',None)
+        if log:log.write('  Internet access: '+('yes' if found['online'] else 'no')+', DNS server: '+('none' if not found['dns'] else 'internet box' if found['dns']==plan['gateway'] else 'another one'))
+        save(self.folder/'internet.json',found) # not in plan.json: the images made from that plan must match it exactly
+        if not found['online']:
+            why='The NAS cannot open the download page of OpenMediaVault' if found['dns'] else 'The NAS cannot find internet addresses: no DNS server answers'
+            require(self.ui.ask('yesno','Continue without internet access?',why+'. The installation needs it, and would stop after LincOS is erased.\n\nCheck that your internet box, your ad blocker or your firewall does not block the NAS. We advise No.'),'The NAS has no internet access. Nothing was erased.')
     # ---- phases
     def copy_critical(self):
         require(shutil.disk_usage(self.folder).free>=FREE,'This PC needs at least 30 GB of free space.')
@@ -346,14 +356,15 @@ class Job:
             letters='abcdefghijkmnopqrstuvwxyz23456789';word=lambda n:''.join(secrets.choice(letters) for _ in range(n))
             save(self.folder/'credentials.json',dict(console=word(10),admin='-'.join(word(5) for _ in range(4))))
         secret=json.dumps(self.read('credentials.json')).encode();where='/tmp/e1-finish-'+plan['run_id'];self.session.run('umask 077; mkdir -p '+where)
-        for name in ('finish_omv.py','e1lib.py'):self.session.put((NAS/name).read_bytes(),where+'/'+name)
+        for name in ('finish_omv.py','e1lib.py','netcheck.py'):self.session.put((NAS/name).read_bytes(),where+'/'+name)
         watch=AptWatch(self.ui.progress);rest=b''
         with (self.folder/'install.log').open('ab') as log:
             def lines(data):
                 nonlocal rest
                 log.write(data);log.flush();*full,rest=(rest+data).split(b'\n')
                 for line in full:watch.line(line.decode(errors='replace'))
-            code=self.session.run('python3 -u '+where+'/finish_omv.py 2>&1',feed=secret,out=lines,check=False)[0]
+            code=self.session.run('python3 -u '+where+'/finish_omv.py 2>&1',feed=json.dumps(dict(self.read('credentials.json'),dns=self.read('internet.json')['dns'] if (self.folder/'internet.json').is_file() else None)).encode(),out=lines,check=False)[0]
+        require(code!=3,'The NAS has no internet access: no DNS server answers. Check that your internet box, your ad blocker or your firewall does not block the NAS. Then choose the same task again.') # NO_INTERNET in finish_omv.py
         require(code==0,'OpenMediaVault could not be installed. The end of install.log, in your backup folder, says why.')
         # Log in from the NAS itself, so that the password does not cross the network.
         check="""import json,sys,urllib.request
@@ -366,7 +377,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
     # ---- the settings of OpenMediaVault
     def settings_tool(self,action,feed=None):
         where='/tmp/e1-settings-'+self.plan['run_id'];self.session.run('umask 077; mkdir -p '+where)
-        for name in ('omv_settings.py','finish_omv.py','e1lib.py'):self.session.put((NAS/name).read_bytes(),where+'/'+name)
+        for name in ('omv_settings.py','finish_omv.py','e1lib.py','netcheck.py'):self.session.put((NAS/name).read_bytes(),where+'/'+name)
         code,out,errors=self.session.run('python3 '+where+'/omv_settings.py '+action,feed=feed,check=False)
         with (self.folder/'install.log').open('a',encoding='utf-8') as log:log.write(errors+'\n')
         require(code==0,(errors.splitlines() or ['The NAS reported an error.'])[-1]);return json.loads(out.splitlines()[-1])
@@ -439,6 +450,7 @@ if r.get('error') or (r.get('response') or {}).get('status')!='authenticated':ra
             if self.full():
                 fresh=not self.ui.ask('yesno','A backup already exists','Use the backup you already have?\n\nChoose No if you changed LincOS settings since then: the assistant makes a new one and keeps the old one.')
         if mode!='installed':
+            self.check_internet()
             text='The assistant replaces LincOS with OpenMediaVault.\n\nThis erases LincOS, its settings, its apps, and files kept in the internal memory of the NAS. '
             text+='The assistant does not write to your hard disks, but OpenMediaVault may not be able to read them. Copy important files elsewhere first.\n\nA checked copy of LincOS on this PC lets you go back. Restoring worked on the test NAS, but it is not rehearsed on yours.'
             require(self.ui.ask('erase','Replace LincOS?',text),'Nothing was erased. You cancelled the installation.')

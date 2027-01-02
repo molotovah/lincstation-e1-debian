@@ -62,6 +62,8 @@
 
 **LincOS in slot A**, on the NAS of a user, 2026-12-29: `Back up LincOS` with v1.1.1-beta.1 passed in 19 min. LincOS started again, and the start-up partitions and slot fields were the same as before ([issue 1](https://github.com/molotovah/lincstation-e1-debian/issues/1)).
 
+On 2026-12-31, `Install OpenMediaVault` with the same version started Debian on that NAS, then stopped: no internet name could be found. The user reports that they went back to LincOS. The assistant now looks for a DNS server that answers before it erases LincOS, and again before it downloads the packages. This has automatic tests, and has not been tried on a real NAS.
+
 On unit 2, the last four ran on 2026-12-23, without a power cycle. At the end of the first return, LincOS restarted its network and the assistant lost the connection. Starting the task again finished it in 36 seconds. The assistant now connects again by itself, and the second return finished without help.
 
 The Wake-on-LAN choice is now put back with the other settings. This correction has an automatic test, and has not been tried on a real NAS.

@@ -72,7 +72,7 @@ class Nas:
         try:bootimg.unpack(content);complete=content in self.written
         except ValueError:complete=False
         return None if not complete else 'recovery' if b' ro panic=15' in head else 'installed'
-    written=();settings=None;refuse=False;flaps=0;worn=None # number of a partition that does not keep what is written
+    written=();settings=None;internet=dict(dns='192.0.2.254',online=True);finish_code=0;refuse=False;flaps=0;worn=None # number of a partition that does not keep what is written
     def probe(self):
         a,b=self.slots();return dict(stock=self.mode=='stock',device='/dev/mmcblk0',emmc_cid=CID,emmc_size=len(self.image),root_size=SIZES[19],root_partuuid=ROOT,factory_mac='02:00:00:00:00:01',boot_id='boot'+str(self.boots),cmdline='androidboot.slot_suffix=_'+self.slot,slot_a=a,slot_b=b)
     # ---- commands
@@ -129,6 +129,8 @@ class Nas:
             if m[1]=='save':return json.dumps(self.settings and dict(emmc_cid=CID,config=self.settings,plugins=[])).encode(),'log'
             if self.refuse:return json.dumps(dict(ok=False,reason='test')).encode(),'log'
             self.settings=json.loads(stdin)['config'];return b'{"ok": true}','log'
+        if command=='python3 /tmp/netcheck.py':return json.dumps(self.internet).encode()+b'\n',''
+        if 'finish_omv.py' in command:self.finish_feed=json.loads(stdin)
         if 'finish_omv.py' in command:self.settings=self.settings or 'new'
         if 'finish_omv.py' in command:assert self.mode=='installed';return b'Setting up openmediavault\n',''
         if command.startswith(('umask','sfdisk','python3 -c','for d in')):return b'',''
@@ -142,7 +144,7 @@ class Session:
         if self.nas.flaps and self.nas.mode=='stock' and command.startswith(self.nas.flap_at):self.nas.flaps-=1;raise OSError('Socket is closed')
         stdin=feed if isinstance(feed,bytes) else b''.join(feed or []);self.nas.event(command[:40]);data,text=self.nas.command(command,stdin)
         if out:out(data);data=b''
-        return 0,data,text
+        return self.nas.finish_code if 'python3 -u' in command else 0,data,text
     def put(self,data,dest):self.run('cat > '+dest,feed=data)
 class Ui:
     def __init__(self,**answers):self.answers=answers;self.asked=[];self.steps=[];self.maps=[]

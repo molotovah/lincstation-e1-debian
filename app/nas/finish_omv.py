@@ -2,6 +2,7 @@
 """Runs on the new Debian system: install OpenMediaVault and create the console user."""
 import contextlib,json,os,re,shutil,subprocess,sys,time
 from pathlib import Path
+import netcheck
 from e1lib import require,run
 
 NEW='fa4b1c66-ef79-11e5-87a0-0002b3a176b4' # OpenMediaVault's mark for "a new object"
@@ -69,6 +70,16 @@ def services_later(cmd):
     # A service that cannot start does not stop the installation; the important ones are checked at the end.
     if names:subprocess.run(['systemctl','restart',*names])
     shutil.rmtree(FAST)
+NO_INTERNET=3 # exit code, known to engine.py
+NETWORK=((Path('/etc/systemd/network/80-lincstation.network'),r'(?m)^DNS=.*$','DNS='),(Path('/etc/network/interfaces'),r'(?m)^( *)dns-nameservers .*$',r'\g<1>dns-nameservers ')) # OpenMediaVault reads its first settings from here
+def name_server(plan,first=None):
+    """Choose a DNS server that answers, and write it to the network settings. Returns None if no server answers."""
+    found=netcheck.find([first,plan['dns'],plan['gateway'],*netcheck.PUBLIC]);server=found['dns']
+    if not server:return None
+    print('DNS server: '+('the internet box' if server==plan['gateway'] else 'a public one' if server in netcheck.PUBLIC else 'the one of this network')+('' if found['online'] else ', but no connection to '+netcheck.HOSTS[0]),flush=True)
+    for f,line,put in NETWORK:
+        if f.is_file():f.write_text(re.sub(line,put+server,f.read_text()))
+    return server
 def install_packages(cmd):
     with no_initrd(),services_later(cmd) as quick:
         if MARK.exists():
@@ -93,7 +104,9 @@ def main():
     env=dict(os.environ,DEBIAN_FRONTEND= 'noninteractive',LANG='C.UTF-8',APT_LISTCHANGES_FRONTEND='none')
     def cmd(*args,**kw):return subprocess.run(args,check=True,env=env,**kw)
     cmd('ssh-keygen','-A') # adds the key types that are missing; existing keys stay
-    cmd('systemctl','enable','--now','systemd-resolved.service');cmd('resolvectl','dns','eth0',plan['dns'])
+    cmd('systemctl','enable','--now','systemd-resolved.service');server=name_server(plan,creds.get('dns'))
+    if not server:print('No DNS server answers: the NAS has no internet access, or the network blocks it.',flush=True);sys.exit(NO_INTERNET)
+    cmd('resolvectl','dns','eth0',server)
     if subprocess.run(['dpkg-query','-W','-f=${db:Status-Status}','openmediavault'],capture_output=True,text=True).stdout.strip()!='installed':
         install_packages(cmd)
         cmd('omv-confdbadm','populate')
@@ -101,7 +114,7 @@ def main():
     def update(model,value):cmd('omv-confdbadm','update',model,'-',input=json.dumps(value),text=True)
     phase('Setting up OpenMediaVault');networks=read('conf.system.network.interface');matches=[n for n in networks if n['devicename']=='eth0']
     require(len(matches)==1 and matches[0]['address']==plan['nas_ip'],'OMV did not import expected static eth0; use omv-firstaid before continuing')
-    net=matches[0];net['altmacaddress']=plan['factory_mac'];update('conf.system.network.interface',net)
+    net=matches[0];net['altmacaddress']=plan['factory_mac'];net['dnsnameservers']=server;update('conf.system.network.interface',net)
     ssh=read('conf.service.ssh');ssh.update(enable=True,passwordauthentication=False,permitrootlogin=True,pubkeyauthentication=True);update('conf.service.ssh',ssh)
     smb=read('conf.service.smb')
     if one_connection(smb):update('conf.service.smb',smb) # used when the owner switches file sharing on
